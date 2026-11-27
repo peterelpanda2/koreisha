@@ -1,0 +1,14 @@
+/node_modules/
+/credenciales.txt
+/.env
+/.env.*
+!/.env.example
+/.vscode/
+/assets/backups/*
+!/assets/backups/.htaccess
+/assets/private/*
+!/assets/private/.htaccess
+/assets/reports/*
+!/assets/reports/.htaccess
+/config/gestion_residencia.sql
+/koreisha-entrega.zip

@@ -1,0 +1,3 @@
+ALTER TABLE informes
+    ADD COLUMN archivo VARCHAR(255) NULL,
+    ADD COLUMN filtros JSON NULL;

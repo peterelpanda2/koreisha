@@ -1,0 +1,10 @@
+@layer theme, base, app, report, utilities;
+
+@import "tailwindcss/theme.css";
+@import "tailwindcss/utilities.css";
+@import "./app.css" layer(app);
+@import "./report.css" layer(report);
+
+@source "../view";
+@source "../controller";
+@source "../react";

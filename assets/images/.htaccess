@@ -1,0 +1,8 @@
+<FilesMatch "^(anciano[0-9]+\.(jpe?g|png|webp|avif)|usuario[0-9]+\.(jpe?g|png|webp|avif))$">
+    Require all denied
+
+    <IfModule mod_access_compat.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
