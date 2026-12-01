@@ -49,3 +49,28 @@ No se proporcionan credenciales predeterminadas. Los scripts `config/add_profile
 Las copias requieren una clave `KOREISHA_BACKUP_KEY` de al menos 32 caracteres y se cifran con AES-256-GCM antes de guardarse. Por defecto se almacenan en una carpeta del directorio temporal del sistema, fuera del sitio web. Para usar otro volumen o almacenamiento montado, configura `KOREISHA_BACKUP_DIR` con una ruta escribible que también esté fuera del directorio web. Conserva una copia segura de la clave: sin ella no se pueden restaurar los archivos.
 
 Para activar la sincronización de alertas vencidas y una copia completa diaria, programa `php config/run_scheduled_tasks.php` una vez al día con el Programador de tareas de Windows o cron. La restauración desde la pantalla de sistema reemplaza el contenido actual de la base de datos por el de la copia elegida. El proceso genera copias completas; las incrementales basadas en binlogs requieren habilitar y conservar los binary logs de MySQL en el servidor.
+
+## Pruebas automatizadas
+
+La suite Playwright cubre los casos PT-01 a PT-10. Ejecútala únicamente contra una base de datos de pruebas aislada con `config/schema.sql`, las migraciones aplicadas y las cuentas ficticias preparadas con `config/seed_initial_data.php`, `tests/runtime/seed-role-users.php` y `tests/runtime/seed-500-residents.php`. No apuntes estas pruebas a producción: PT-02 carga datos de rendimiento y PT-09 restaura una copia.
+
+Instala el navegador y las dependencias con:
+
+```powershell
+npm.cmd install
+npx.cmd playwright install chromium
+```
+
+Inicia la aplicación en una terminal, configurando `KOREISHA_DB_HOST`, `KOREISHA_DB_NAME`, `KOREISHA_DB_USER`, `KOREISHA_DB_PASSWORD`, `KOREISHA_BACKUP_KEY` y `KOREISHA_BACKUP_DIR` para la base aislada y un directorio de copias fuera del sitio web:
+
+```powershell
+php -S 127.0.0.1:8081 -t . tests/runtime/router.php
+```
+
+En otra terminal, define `KOREISHA_TEST_BASE_URL`, `KOREISHA_ADMIN_PASSWORD`, `KOREISHA_TEST_NURSE_PASSWORD`, `KOREISHA_TEST_EMPLOYEE_PASSWORD` y el mismo `KOREISHA_BACKUP_DIR`, y ejecuta:
+
+```powershell
+npm.cmd test
+```
+
+Las capturas de la prueba responsive quedan en `tests/evidence/`.

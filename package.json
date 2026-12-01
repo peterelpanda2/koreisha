@@ -2,6 +2,8 @@
   "name": "koreisha",
   "private": true,
   "scripts": {
+    "test": "npm run test:e2e",
+    "test:e2e": "playwright test --config playwright.config.js",
     "css:build": "tailwindcss -i ./styles/tailwind.css -o ./styles/app.bundle.css --minify",
     "css:watch": "tailwindcss -i ./styles/tailwind.css -o ./styles/app.bundle.css --watch",
     "react:dev": "npm run css:build && vite --config vite.config.mjs --host 127.0.0.1",
@@ -9,6 +11,7 @@
     "react:preview": "vite preview --config vite.config.mjs --host 127.0.0.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/cli": "^4.1.0",
     "@vitejs/plugin-react": "^6.3.0",
     "tailwindcss": "^4.1.0",
