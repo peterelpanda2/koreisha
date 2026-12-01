@@ -4,10 +4,12 @@ require_once __DIR__ . '/../model/Informe.php';
 
 class InformeController
 {
+    private PDO $db;
     private Informe $informe;
 
     public function __construct(PDO $db)
     {
+        $this->db = $db;
         $this->informe = new Informe($db);
     }
 
@@ -25,6 +27,11 @@ class InformeController
 
         if ($usuarioId <= 0) {
             $this->responder(['success' => false, 'message' => 'Sesión inválida.'], 401);
+            return;
+        }
+        if (mb_strtolower(trim((string) ($datos['tipo'] ?? ''))) === 'informe de medicación'
+            && !$this->puedeConsultarSanitario($usuarioId)) {
+            $this->responder(['success' => false, 'message' => 'No tienes permiso para consultar información sanitaria.'], 403);
             return;
         }
 
@@ -73,6 +80,11 @@ class InformeController
         }
 
         $archivo = $this->informe->obtenerArchivo((int) $idInforme);
+        if ($archivo !== null && mb_strtolower((string) $archivo['tipo']) === 'informe de medicación'
+            && !$this->puedeConsultarSanitario((int) ($_SESSION['usuario_id'] ?? 0))) {
+            $this->responder(['success' => false, 'message' => 'No tienes permiso para consultar información sanitaria.'], 403);
+            return;
+        }
         if ($archivo === null || !is_file($archivo['ruta']) || !is_readable($archivo['ruta'])) {
             $this->responder(['success' => false, 'message' => 'No se encuentra el archivo del informe.'], 404);
             return;
@@ -90,6 +102,19 @@ class InformeController
     {
         $datos = json_decode(file_get_contents('php://input'), true);
         return is_array($datos) ? $datos : $_POST;
+    }
+
+    private function puedeConsultarSanitario(int $usuarioId): bool
+    {
+        $consulta = $this->db->prepare(
+            'SELECT COUNT(*)
+             FROM usuario_rol ur
+             INNER JOIN rol_permiso rp ON rp.id_rol = ur.id_rol
+             INNER JOIN permisos p ON p.id_permiso = rp.id_permiso
+             WHERE ur.id_usuario = :usuario AND p.nombre = :permiso'
+        );
+        $consulta->execute([':usuario' => $usuarioId, ':permiso' => 'sanitario.consultar']);
+        return (int) $consulta->fetchColumn() > 0;
     }
 
     private function responder(array $datos, int $codigo = 200): void

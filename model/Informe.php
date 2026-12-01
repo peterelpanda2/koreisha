@@ -131,7 +131,7 @@ class Informe extends BaseModel
     public function obtenerArchivo(int $idInforme): ?array
     {
         $consulta = $this->db->prepare(
-            'SELECT archivo, formato FROM informes WHERE id_informe = :id_informe LIMIT 1'
+            'SELECT archivo, formato, tipo FROM informes WHERE id_informe = :id_informe LIMIT 1'
         );
         $consulta->execute([':id_informe' => $idInforme]);
         $informe = $consulta->fetch();
@@ -146,7 +146,8 @@ class Informe extends BaseModel
             'ruta' => dirname(__DIR__) . DIRECTORY_SEPARATOR . 'assets'
                 . DIRECTORY_SEPARATOR . 'reports' . DIRECTORY_SEPARATOR . $informe['archivo'],
             'nombre' => $informe['archivo'],
-            'mime' => self::FORMATS[$informe['formato']]['mime']
+            'mime' => self::FORMATS[$informe['formato']]['mime'],
+            'tipo' => $informe['tipo']
         ];
     }
 

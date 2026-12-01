@@ -18,21 +18,16 @@ class CopiaSeguridad extends BaseModel
 
     public function crear(int $usuarioId, array $datos = []): array
     {
-        $directorio = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'assets'
-            . DIRECTORY_SEPARATOR . 'backups';
-
-        if (!is_dir($directorio) && !mkdir($directorio, 0750, true) && !is_dir($directorio)) {
-            throw new RuntimeException('No se pudo crear el directorio privado de copias de seguridad.');
+        $directorio = $this->directorioSeguro();
+        $claveCifrado = (string) getenv('KOREISHA_BACKUP_KEY');
+        if (strlen($claveCifrado) < 32) {
+            throw new RuntimeException('KOREISHA_BACKUP_KEY debe contener al menos 32 caracteres.');
         }
 
-        if (!is_writable($directorio)) {
-            throw new RuntimeException('El servidor no tiene permiso de escritura en assets/backups.');
-        }
-
-        $nombreArchivo = 'koreisha-backup-' . date('Ymd-His') . '-'
-            . bin2hex(random_bytes(6)) . '.sql';
-        $rutaFinal = $directorio . DIRECTORY_SEPARATOR . $nombreArchivo;
-        $rutaTemporal = $rutaFinal . '.tmp';
+        $nombreBase = 'koreisha-backup-' . date('Ymd-His') . '-' . bin2hex(random_bytes(6));
+        $rutaTemporal = $directorio . DIRECTORY_SEPARATOR . $nombreBase . '.sql.tmp';
+        $rutaCifradaTemporal = $directorio . DIRECTORY_SEPARATOR . $nombreBase . '.kbk.tmp';
+        $rutaFinal = $directorio . DIRECTORY_SEPARATOR . $nombreBase . '.kbk';
         $archivo = @fopen($rutaTemporal, 'xb');
 
         if ($archivo === false) {
@@ -55,24 +50,21 @@ class CopiaSeguridad extends BaseModel
 
             $this->db->commit();
 
-            if (!rename($rutaTemporal, $rutaFinal)) {
-                throw new RuntimeException('No se pudo finalizar el archivo de copia de seguridad.');
+            $this->cifrar($rutaTemporal, $rutaCifradaTemporal, $claveCifrado);
+            if (!rename($rutaCifradaTemporal, $rutaFinal)) {
+                throw new RuntimeException('No se pudo finalizar el archivo cifrado de copia.');
+            }
+            if (!unlink($rutaTemporal)) {
+                throw new RuntimeException('No se pudo eliminar el volcado SQL temporal sin cifrar.');
             }
 
-            $rutaDisponible = $rutaFinal;
-            $claveCifrado = (string) getenv('KOREISHA_BACKUP_KEY');
-            if ($claveCifrado !== '') {
-                $rutaDisponible = $this->cifrar($rutaFinal, $claveCifrado);
-            }
-
-            $checksum = hash_file('sha256', $rutaDisponible);
+            $checksum = hash_file('sha256', $rutaFinal);
             if (!is_string($checksum)) {
                 throw new RuntimeException('No se pudo calcular el checksum de la copia.');
             }
-            $this->aplicarRetencion();
+            $this->aplicarRetencion($directorio);
 
-            $nombreDisponible = basename($rutaDisponible);
-            $ubicacion = 'assets/backups/' . $nombreDisponible;
+            $ubicacion = basename($rutaFinal);
             $consulta = $this->db->prepare(
                 'INSERT INTO copias_seguridad
                  (id_usuario, fecha_creacion, ubicacion, estado, observaciones)
@@ -96,7 +88,7 @@ class CopiaSeguridad extends BaseModel
             return [
                 'id_copia' => (int) $this->db->lastInsertId(),
                 'ubicacion' => $ubicacion,
-                'bytes' => filesize($rutaDisponible)
+                'bytes' => filesize($rutaFinal)
             ];
         } catch (Throwable $e) {
             if (is_resource($archivo)) {
@@ -108,12 +100,30 @@ class CopiaSeguridad extends BaseModel
             if (is_file($rutaTemporal)) {
                 unlink($rutaTemporal);
             }
+            if (is_file($rutaCifradaTemporal)) {
+                unlink($rutaCifradaTemporal);
+            }
             if (is_file($rutaFinal)) {
                 unlink($rutaFinal);
             }
 
             throw $e;
         }
+    }
+
+    public function crearDiaria(int $usuarioId): ?array
+    {
+        $marca = 'Copia automatica diaria ' . date('Y-m-d') . '.';
+        $buscar = $this->db->prepare(
+            "SELECT id_copia FROM copias_seguridad
+             WHERE DATE(fecha_creacion) = CURDATE() AND observaciones LIKE :marca
+             LIMIT 1"
+        );
+        $buscar->execute([':marca' => $marca . '%']);
+        if ($buscar->fetchColumn()) {
+            return null;
+        }
+        return $this->crear($usuarioId, ['observaciones' => $marca]);
     }
 
     private function escribirVolcado($archivo): void
@@ -168,7 +178,40 @@ class CopiaSeguridad extends BaseModel
         $this->escribir($archivo, "SET FOREIGN_KEY_CHECKS=1;\n");
     }
 
-    private function cifrar(string $rutaSql, string $claveConfigurada): string
+    public function restaurar(int $idCopia): void
+    {
+        $claveConfigurada = (string) getenv('KOREISHA_BACKUP_KEY');
+        if (strlen($claveConfigurada) < 32 || !function_exists('openssl_decrypt')) {
+            throw new RuntimeException('Configura una KOREISHA_BACKUP_KEY de al menos 32 caracteres y habilita OpenSSL.');
+        }
+
+        $consulta = $this->db->prepare('SELECT ubicacion, observaciones FROM copias_seguridad WHERE id_copia = :id');
+        $consulta->execute([':id' => $idCopia]);
+        $copia = $consulta->fetch();
+        if (!$copia || !is_string($copia['ubicacion'])) {
+            throw new InvalidArgumentException('No se encuentra la copia seleccionada.');
+        }
+
+        $nombre = basename($copia['ubicacion']);
+        if ($nombre !== $copia['ubicacion'] || preg_match('/^koreisha-backup-[a-zA-Z0-9-]+\\.kbk$/', $nombre) !== 1) {
+            throw new RuntimeException('La ubicación de la copia no es válida.');
+        }
+        $ruta = $this->directorioSeguro() . DIRECTORY_SEPARATOR . $nombre;
+        $checksumGuardado = [];
+        if (preg_match('/SHA-256: ([a-f0-9]{64})/', (string) $copia['observaciones'], $checksumGuardado) !== 1) {
+            throw new RuntimeException('La copia no contiene un checksum válido.');
+        }
+        $checksumActual = is_file($ruta) ? hash_file('sha256', $ruta) : false;
+        if (!is_string($checksumActual) || !hash_equals($checksumGuardado[1], $checksumActual)) {
+            throw new RuntimeException('El archivo no existe o su checksum no coincide.');
+        }
+
+        $sql = $this->descifrar($ruta, $claveConfigurada);
+        $this->restaurarVolcado($sql);
+        $this->registrarAuditoria('UPDATE', 'copias_seguridad', $idCopia, 'Restauración de copia de seguridad.');
+    }
+
+    private function cifrar(string $rutaSql, string $rutaCifrada, string $claveConfigurada): void
     {
         if (!function_exists('openssl_encrypt')) {
             throw new RuntimeException('La extensión OpenSSL es necesaria para cifrar copias.');
@@ -178,47 +221,148 @@ class CopiaSeguridad extends BaseModel
         if ($contenido === false) {
             throw new RuntimeException('No se pudo leer el archivo SQL antes de cifrarlo.');
         }
-
-        $clave = hash('sha256', $claveConfigurada, true);
-        $iv = random_bytes(16);
+        $nonce = random_bytes(12);
+        $tag = '';
         $cifrado = openssl_encrypt(
             $contenido,
-            'AES-256-CBC',
-            $clave,
+            'aes-256-gcm',
+            hash('sha256', $claveConfigurada, true),
             OPENSSL_RAW_DATA,
-            $iv
+            $nonce,
+            $tag
         );
-        if ($cifrado === false) {
+        if ($cifrado === false || strlen($tag) !== 16
+            || file_put_contents($rutaCifrada, 'KRBK1' . $nonce . $tag . $cifrado, LOCK_EX) === false) {
             throw new RuntimeException('No se pudo cifrar la copia de seguridad.');
         }
-
-        $rutaCifrada = $rutaSql . '.enc';
-        $archivo = $iv . hash_hmac('sha256', $iv . $cifrado, $clave, true) . $cifrado;
-        if (file_put_contents($rutaCifrada, $archivo, LOCK_EX) === false) {
-            throw new RuntimeException('No se pudo guardar la copia cifrada.');
-        }
-        unlink($rutaSql);
-        return $rutaCifrada;
     }
 
-    private function aplicarRetencion(): void
+    private function descifrar(string $ruta, string $claveConfigurada): string
     {
-        $directorio = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'assets'
-            . DIRECTORY_SEPARATOR . 'backups';
-        if (!is_dir($directorio)) {
-            return;
+        $contenido = file_get_contents($ruta);
+        if ($contenido === false || strlen($contenido) < 33 || substr($contenido, 0, 5) !== 'KRBK1') {
+            throw new RuntimeException('El formato de la copia cifrada no es válido.');
         }
-
-        $limite = time() - (30 * 24 * 60 * 60);
-        $archivos = array_merge(
-            glob($directorio . DIRECTORY_SEPARATOR . 'koreisha-backup-*.sql') ?: [],
-            glob($directorio . DIRECTORY_SEPARATOR . 'koreisha-backup-*.sql.enc') ?: []
+        $sql = openssl_decrypt(
+            substr($contenido, 33),
+            'aes-256-gcm',
+            hash('sha256', $claveConfigurada, true),
+            OPENSSL_RAW_DATA,
+            substr($contenido, 5, 12),
+            substr($contenido, 17, 16)
         );
-        foreach ($archivos as $ruta) {
-            if (is_file($ruta) && filemtime($ruta) !== false && filemtime($ruta) < $limite) {
-                unlink($ruta);
+        if (!is_string($sql)) {
+            throw new RuntimeException('No se pudo autenticar o descifrar la copia de seguridad.');
+        }
+        return $sql;
+    }
+
+    private function restaurarVolcado(string $sql): void
+    {
+        if (strpos($sql, '-- Copia de seguridad Koreisha') !== 0) {
+            throw new RuntimeException('El contenido de la copia no tiene el formato esperado.');
+        }
+        $this->db->exec('SET FOREIGN_KEY_CHECKS=0');
+        try {
+            foreach ($this->separarSentencias($sql) as $sentencia) {
+                if (trim($sentencia) !== '') {
+                    $this->db->exec($sentencia);
+                }
+            }
+        } finally {
+            $this->db->exec('SET FOREIGN_KEY_CHECKS=1');
+        }
+    }
+
+    private function separarSentencias(string $sql): array
+    {
+        $sentencias = [];
+        $actual = '';
+        $comilla = '';
+        $escape = false;
+        $longitud = strlen($sql);
+        for ($i = 0; $i < $longitud; $i++) {
+            $caracter = $sql[$i];
+            if ($comilla !== '') {
+                $actual .= $caracter;
+                if ($escape) {
+                    $escape = false;
+                } elseif ($caracter === '\\' && $comilla !== '`') {
+                    $escape = true;
+                } elseif ($caracter === $comilla) {
+                    if ($i + 1 < $longitud && $sql[$i + 1] === $comilla) {
+                        $actual .= $sql[++$i];
+                    } else {
+                        $comilla = '';
+                    }
+                }
+                continue;
+            }
+            if ($caracter === "'" || $caracter === '"' || $caracter === '`') {
+                $comilla = $caracter;
+                $actual .= $caracter;
+            } elseif ($caracter === ';') {
+                $sentencias[] = $actual;
+                $actual = '';
+            } else {
+                $actual .= $caracter;
             }
         }
+        if ($actual !== '') {
+            $sentencias[] = $actual;
+        }
+        return $sentencias;
+    }
+
+    private function aplicarRetencion(string $directorio): void
+    {
+        $consulta = $this->db->prepare(
+            'SELECT id_copia, ubicacion FROM copias_seguridad
+             WHERE fecha_creacion < DATE_SUB(NOW(), INTERVAL 30 DAY)'
+        );
+        $consulta->execute();
+        $caducadas = $consulta->fetchAll();
+        $eliminarRegistro = $this->db->prepare('DELETE FROM copias_seguridad WHERE id_copia = :id');
+        foreach ($caducadas as $copia) {
+            $nombre = basename((string) $copia['ubicacion']);
+            if ($nombre === $copia['ubicacion'] && preg_match('/^koreisha-backup-[a-zA-Z0-9-]+\\.kbk$/', $nombre) === 1) {
+                $ruta = $directorio . DIRECTORY_SEPARATOR . $nombre;
+                if (is_file($ruta) && !unlink($ruta)) {
+                    throw new RuntimeException('No se pudo eliminar una copia expirada durante la retención.');
+                }
+            }
+            $eliminarRegistro->execute([':id' => $copia['id_copia']]);
+        }
+    }
+
+    private function directorioSeguro(): string
+    {
+        $directorio = (string) getenv('KOREISHA_BACKUP_DIR');
+        if ($directorio === '') {
+            $directorio = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'koreisha-backups';
+        }
+        if (!is_dir($directorio) && !mkdir($directorio, 0700, true) && !is_dir($directorio)) {
+            throw new RuntimeException('No se pudo crear el directorio externo de copias de seguridad.');
+        }
+        $real = realpath($directorio);
+        if ($real === false || !is_writable($real)) {
+            throw new RuntimeException('El directorio externo de copias no existe o no permite escritura.');
+        }
+        $candidatosWeb = [dirname(__DIR__), (string) ($_SERVER['DOCUMENT_ROOT'] ?? '')];
+        foreach ($candidatosWeb as $raiz) {
+            $raizReal = $raiz !== '' ? realpath($raiz) : false;
+            if ($raizReal !== false && $this->estaDentro($real, $raizReal)) {
+                throw new RuntimeException('KOREISHA_BACKUP_DIR debe estar fuera del directorio web y del proyecto.');
+            }
+        }
+        return $real;
+    }
+
+    private function estaDentro(string $ruta, string $raiz): bool
+    {
+        $ruta = rtrim(strtolower(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $ruta)), DIRECTORY_SEPARATOR);
+        $raiz = rtrim(strtolower(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $raiz)), DIRECTORY_SEPARATOR);
+        return $ruta === $raiz || strpos($ruta, $raiz . DIRECTORY_SEPARATOR) === 0;
     }
 
     private function identificador(string $identificador): string

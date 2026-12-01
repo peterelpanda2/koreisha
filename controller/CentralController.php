@@ -3,6 +3,10 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/session.php';
 
+class AuthorizationException extends RuntimeException
+{
+}
+
 class CentralController
 {
     private PDO $db;
@@ -56,6 +60,10 @@ class CentralController
                     'success' => false,
                     'message' => 'Debes iniciar sesión.'
                 ], 401);
+                return;
+            }
+
+            if (!$this->sesionActiva()) {
                 return;
             }
 
@@ -304,6 +312,22 @@ class CentralController
                     );
                     break;
 
+                case 'guardar_empleado':
+                    $this->ejecutar(
+                        'GestionController',
+                        'guardarEmpleado',
+                        'tareas_gestionar'
+                    );
+                    break;
+
+                case 'guardar_plan':
+                    $this->ejecutar(
+                        'GestionController',
+                        'guardarPlan',
+                        'tareas_gestionar'
+                    );
+                    break;
+
                 // USUARIOS Y PERMISOS
                 case 'usuarios':
                     $this->ejecutar(
@@ -394,6 +418,14 @@ class CentralController
                     );
                     break;
 
+                case 'restaurar_copia':
+                    $this->ejecutar(
+                        'SistemaController',
+                        'restaurarCopia',
+                        'sistema_gestionar'
+                    );
+                    break;
+
                 // ACCIÓN NO ENCONTRADA
                 default:
                     $this->responder([
@@ -403,12 +435,8 @@ class CentralController
                     break;
             }
 
-        } catch (RuntimeException $e) {
-
-            $this->responder([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 403);
+        } catch (AuthorizationException $e) {
+            $this->responder(['success' => false, 'message' => $e->getMessage()], 403);
 
         } catch (Throwable $e) {
 
@@ -470,13 +498,41 @@ class CentralController
         return isset($_SESSION['usuario_id']);
     }
 
+    private function sesionActiva(): bool
+    {
+        $consulta = $this->db->prepare(
+            "SELECT estado FROM usuarios WHERE id_usuario = :id LIMIT 1"
+        );
+        $consulta->execute([':id' => (int) $_SESSION['usuario_id']]);
+        if ($consulta->fetchColumn() === 'Activo') {
+            return true;
+        }
+
+        $_SESSION = [];
+        if (ini_get('session.use_cookies')) {
+            $cookie = session_get_cookie_params();
+            setcookie(
+                session_name(),
+                '',
+                time() - 42000,
+                $cookie['path'],
+                $cookie['domain'],
+                $cookie['secure'],
+                $cookie['httponly']
+            );
+        }
+        session_destroy();
+        $this->responder(['success' => false, 'message' => 'La cuenta está inactiva. Inicia sesión con una cuenta activa.'], 401);
+        return false;
+    }
+
     /**
      * Comprueba los permisos del usuario en MySQL.
      */
     private function comprobarPermiso(string $permiso): void
     {
         $nombresPermisos = [
-            'tareas_consultar' => 'tareas.gestionar',
+            'tareas_consultar' => 'tareas.consultar',
             'informes_gestionar' => 'informes.consultar',
             'sistema_gestionar' => 'copias.gestionar'
         ];
@@ -503,7 +559,7 @@ class CentralController
         ]);
 
         if ((int) $consulta->fetchColumn() === 0) {
-            throw new RuntimeException(
+            throw new AuthorizationException(
                 'No tienes permisos para realizar esta acción.'
             );
         }

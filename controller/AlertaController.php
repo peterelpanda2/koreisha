@@ -13,14 +13,12 @@ class AlertaController
 
     public function index(): void
     {
-        $this->alerta->sincronizarTareasPendientes();
         $alertas = $this->alerta->obtenerTodas();
         $this->responder(['success' => true, 'alertas' => $alertas]);
     }
 
     public function resumen(): void
     {
-        $this->alerta->sincronizarTareasPendientes();
         $this->responder(['success' => true] + $this->alerta->obtenerResumenTareas());
     }
 

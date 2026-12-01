@@ -13,14 +13,13 @@ class SanitarioController
 
     public function index(): void
     {
-        $datos_sanitarios = $this->historiaSanitaria->obtenerTodas();
         $idResidente = filter_var($_GET['id_residente'] ?? null, FILTER_VALIDATE_INT);
-        if ($idResidente) {
-            $datos_sanitarios = array_values(array_filter(
-                $datos_sanitarios,
-                static fn(array $dato): bool => (int) $dato['id_residente'] === (int) $idResidente
-            ));
+        if (isset($_GET['id_residente']) && !$idResidente) {
+            $this->responder(['success' => false, 'message' => 'Identificador de residente inválido.'], 422);
+            return;
         }
+        $this->historiaSanitaria->registrarConsulta((int) ($_SESSION['usuario_id'] ?? 0), $idResidente ?: null);
+        $datos_sanitarios = $this->historiaSanitaria->obtenerTodas($idResidente ?: null);
 
         if (filter_var($_GET['api_id'] ?? null, FILTER_VALIDATE_INT)) {
             if ($datos_sanitarios === []) {
@@ -35,6 +34,7 @@ class SanitarioController
 
     public function medicaciones(): void
     {
+        $this->historiaSanitaria->registrarConsulta((int) ($_SESSION['usuario_id'] ?? 0), null, true);
         $this->responder(['success' => true, 'medicaciones' => $this->historiaSanitaria->obtenerMedicaciones()]);
     }
 
@@ -86,13 +86,19 @@ class SanitarioController
         }
 
         try {
-            $this->historiaSanitaria->guardar((int) $idResidente, $datos);
+            $this->historiaSanitaria->guardar(
+                (int) $idResidente,
+                $datos,
+                (int) ($_SESSION['usuario_id'] ?? 0)
+            );
             if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
                 $this->responder(['success' => true, 'message' => 'Datos sanitarios guardados.']);
             } else {
                 header('Location: index.php?action=sanitario');
                 exit;
             }
+        } catch (InvalidArgumentException $e) {
+            $this->responder(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (PDOException $e) {
             $this->responder(['success' => false, 'message' => 'No se pudo guardar la información sanitaria.'], 409);
         }

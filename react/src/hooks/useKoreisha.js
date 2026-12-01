@@ -13,6 +13,15 @@ export default function useKoreisha() {
     const [loading, setLoading] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
     const [filter, setFilter] = useState({ buscar: '', estado: '', habitacion: '' });
+    const [managementFilter, setManagementFilter] = useState({
+        turno: '',
+        tareaEstado: '',
+        residente: '',
+        desde: '',
+        hasta: '',
+        incidenciaEstado: '',
+        gravedad: ''
+    });
 
     function navigate(action, replace = false) {
         const url = new URL(window.location.href);
@@ -77,7 +86,7 @@ export default function useKoreisha() {
             setLoading(false);
             return undefined;
         }
-        if (route === 'inicio' && !permissions.includes('tareas.gestionar')) {
+        if (route === 'inicio' && !permissions.includes('tareas.consultar')) {
             setData({});
             setLoading(false);
             return undefined;
@@ -90,8 +99,21 @@ export default function useKoreisha() {
         const loadPage = route === 'inicio'
             ? request('resumen')
             : route === 'gestion'
-            ? Promise.all([request('tareas', { query }), request('incidencias', { query })])
-                .then(([tasks, incidents]) => ({ tareas: tasks.tareas, incidencias: incidents.incidencias }))
+            ? Promise.all([
+                request('tareas', { query: { turno: managementFilter.turno, estado: managementFilter.tareaEstado } }),
+                request('incidencias', { query: {
+                    residente: managementFilter.residente,
+                    desde: managementFilter.desde,
+                    hasta: managementFilter.hasta,
+                    estado: managementFilter.incidenciaEstado,
+                    gravedad: managementFilter.gravedad
+                } })
+            ])
+                .then(([tasks, incidents]) => ({
+                    ...tasks,
+                    tareas: tasks.tareas,
+                    incidencias: incidents.incidencias
+                }))
             : route === 'residentes'
                 ? Promise.all([request('residentes', { query }), request('habitaciones')])
                     .then(([residents, rooms]) => ({
@@ -119,7 +141,7 @@ export default function useKoreisha() {
             if (current) setLoading(false);
         });
         return () => { current = false; };
-    }, [user, permissions, route, filter, reloadKey]);
+    }, [user, permissions, route, filter, managementFilter, reloadKey]);
 
     async function submit(event, action, confirmMessage) {
         event.preventDefault();
@@ -199,6 +221,8 @@ export default function useKoreisha() {
         loading,
         filter,
         setFilter,
+        managementFilter,
+        setManagementFilter,
         navigate,
         submit,
         mutate,

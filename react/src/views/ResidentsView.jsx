@@ -18,6 +18,14 @@ function fechaActualLocal() {
     return `${hoy.getFullYear()}-${mes}-${dia}`;
 }
 
+function TrashIcon() {
+    return (
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 6h18M8 6V4h8v2m2 0-.9 14H6.9L6 6m4 4v7m4-7v7" />
+        </svg>
+    );
+}
+
 export default function ResidentsView({
     data,
     permissions,
@@ -125,7 +133,7 @@ export default function ResidentsView({
                                                     <SubmitButton type="submit">Guardar cambios</SubmitButton>
                                                 </form>
                                             </details></td>
-                                            <td className="table-actions"><SubmitButton danger type="button" onClick={() => removeResident(resident.id_residente)}>Eliminar</SubmitButton></td>
+                                            <td className="table-actions delete-action-cell"><button className="button danger delete-icon-button" type="button" aria-label="Registrar baja del residente" title="Registrar baja" onClick={() => removeResident(resident.id_residente)}><TrashIcon /></button></td>
                                         </>
                                     )}
                                 </tr>
@@ -182,7 +190,7 @@ export default function ResidentsView({
                                         <label>Categoría<input name="categoria" defaultValue={preference.categoria} required /></label>
                                         <label>Descripción<input name="descripcion" defaultValue={preference.descripcion} required /></label>
                                         <label>Observaciones<input name="observaciones" defaultValue={preference.observaciones ?? ''} /></label>
-                                        {canManage && <div className="flex items-end gap-2"><SubmitButton type="submit">Guardar</SubmitButton><button className="button" type="button" onClick={() => refreshDetail('eliminar_preferencia', { id_preferencia: preference.id_preferencia, id_residente: selectedId }, '¿Eliminar esta preferencia?', 'DELETE')}>Eliminar</button></div>}
+                                        {canManage && <div className="flex items-end gap-2"><SubmitButton type="submit">Guardar</SubmitButton><button className="button danger delete-icon-button" type="button" aria-label="Eliminar preferencia" title="Eliminar preferencia" onClick={() => refreshDetail('eliminar_preferencia', { id_preferencia: preference.id_preferencia, id_residente: selectedId }, '¿Eliminar esta preferencia?', 'DELETE')}><TrashIcon /></button></div>}
                                     </form>
                                 ))}
                                 {!detail.preferencias?.length && <p>No hay preferencias registradas.</p>}
@@ -212,7 +220,7 @@ export default function ResidentsView({
                                         <label>Teléfono<input name="telefono" defaultValue={contact.telefono ?? ''} /></label>
                                         <label>Email<input type="email" name="email" defaultValue={contact.email ?? ''} /></label>
                                         <label className="flex items-center gap-2"><input type="checkbox" name="contacto_principal" defaultChecked={Boolean(Number(contact.contacto_principal))} />Contacto principal</label>
-                                        {canManage && <div className="flex items-end gap-2"><SubmitButton type="submit">Guardar</SubmitButton><button className="button" type="button" onClick={() => refreshDetail('eliminar_contacto', { id_contacto: contact.id_contacto, id_residente: selectedId }, '¿Eliminar este contacto?', 'DELETE')}>Eliminar</button></div>}
+                                        {canManage && <div className="flex items-end gap-2"><SubmitButton type="submit">Guardar</SubmitButton><button className="button danger delete-icon-button" type="button" aria-label="Eliminar contacto" title="Eliminar contacto" onClick={() => refreshDetail('eliminar_contacto', { id_contacto: contact.id_contacto, id_residente: selectedId }, '¿Eliminar este contacto?', 'DELETE')}><TrashIcon /></button></div>}
                                     </form>
                                 ))}
                                 {!detail.contactos?.length && <p>No hay contactos registrados.</p>}

@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { DataTable, PageFrame, PageTitle, Panel, SubmitButton } from '../components/ui.jsx';
 
 export default function HealthView({ data, permissions, submit }) {
+    const [selectedResident, setSelectedResident] = useState('');
+    const selectedHistory = (data.datos_sanitarios ?? []).find((item) => String(item.id_residente) === selectedResident);
     const rows = (data.datos_sanitarios ?? []).map((item) => (
         <tr key={item.id_residente}>
             <td>{item.nombre} {item.apellidos}</td><td>{item.grupo_sanguineo ?? ''}</td><td>{item.enfermedades ?? ''}</td><td>{item.alergias ?? ''}</td><td>{item.fecha_actualizacion ?? ''}</td>
@@ -15,14 +18,14 @@ export default function HealthView({ data, permissions, submit }) {
             {permissions.includes('sanitario.gestionar') && (
                 <Panel>
                     <h2 className="text-xl font-semibold text-emerald-950">Actualizar datos sanitarios</h2>
-                    <form className="grid gap-4" onSubmit={(event) => submit(event, 'guardar_dato_sanitario')}>
+                    <form key={selectedResident || 'none'} className="grid gap-4" onSubmit={(event) => submit(event, 'guardar_dato_sanitario')}>
                         <p className="required-note">Los campos marcados con <span className="required-indicator" aria-hidden="true">*</span> son obligatorios.</p>
-                        <label>ID residente<span className="required-indicator" aria-hidden="true">*</span><input type="number" name="id_residente" min="1" required /></label>
-                        <label>Grupo sanguíneo<input name="grupo_sanguineo" /></label>
-                        <label>Antecedentes<textarea name="antecedentes" /></label>
-                        <label>Enfermedades<textarea name="enfermedades" /></label>
-                        <label>Alergias<textarea name="alergias" /></label>
-                        <label>Observaciones<textarea name="observaciones" /></label>
+                        <label>Residente<span className="required-indicator" aria-hidden="true">*</span><select name="id_residente" value={selectedResident} onChange={(event) => setSelectedResident(event.target.value)} required><option value="" disabled>Seleccionar residente</option>{(data.datos_sanitarios ?? []).filter((resident) => resident.estado === 'Activo').map((resident) => <option key={resident.id_residente} value={resident.id_residente}>{resident.nombre} {resident.apellidos}</option>)}</select></label>
+                        <label>Grupo sanguíneo<input name="grupo_sanguineo" defaultValue={selectedHistory?.grupo_sanguineo ?? ''} /></label>
+                        <label>Antecedentes<textarea name="antecedentes" defaultValue={selectedHistory?.antecedentes ?? ''} /></label>
+                        <label>Enfermedades<textarea name="enfermedades" defaultValue={selectedHistory?.enfermedades ?? ''} /></label>
+                        <label>Alergias<textarea name="alergias" defaultValue={selectedHistory?.alergias ?? ''} /></label>
+                        <label>Observaciones<textarea name="observaciones" defaultValue={selectedHistory?.observaciones ?? ''} /></label>
                         <SubmitButton type="submit">Guardar datos</SubmitButton>
                     </form>
                 </Panel>
@@ -63,7 +66,7 @@ export default function HealthView({ data, permissions, submit }) {
                     <h2 className="text-xl font-semibold text-emerald-950">Nueva prescripción</h2>
                     <form className="grid gap-4 sm:grid-cols-2" onSubmit={(event) => submit(event, 'guardar_medicacion')}>
                         <label>Residente<span className="required-indicator" aria-hidden="true">*</span><select name="id_residente" required defaultValue=""><option value="" disabled>Seleccionar residente</option>
-                            {(data.datos_sanitarios ?? []).map((resident) => <option key={resident.id_residente} value={resident.id_residente}>{resident.nombre} {resident.apellidos}</option>)}
+                            {(data.datos_sanitarios ?? []).filter((resident) => resident.estado === 'Activo').map((resident) => <option key={resident.id_residente} value={resident.id_residente}>{resident.nombre} {resident.apellidos}</option>)}
                         </select></label>
                         <label>Medicamento<span className="required-indicator" aria-hidden="true">*</span><input name="nombre" required /></label>
                         <label>Dosis<input name="dosis" /></label>

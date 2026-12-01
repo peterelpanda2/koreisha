@@ -25,6 +25,8 @@ function App() {
         loading,
         filter,
         setFilter,
+        managementFilter,
+        setManagementFilter,
         navigate,
         submit,
         mutate,
@@ -48,7 +50,7 @@ function App() {
                 submit={submit}
                 mutate={mutate}
                 loadResident={loadResident}
-                removeResident={(id) => mutate('eliminar_residente', { id_residente: id }, '¿Eliminar residente?')}
+                removeResident={(id) => mutate('eliminar_residente', { id_residente: id }, 'Se registrará la baja y se conservará el historial del residente. ¿Continuar?')}
                 filter={filter}
                 setFilter={setFilter}
             />
@@ -56,7 +58,7 @@ function App() {
     } else if (route === 'sanitario') {
         page = <HealthView data={data} permissions={permissions} submit={submit} />;
     } else if (route === 'gestion') {
-        page = <ManagementView data={data} permissions={permissions} submit={submit} />;
+        page = <ManagementView data={data} permissions={permissions} submit={submit} filter={managementFilter} setFilter={setManagementFilter} />;
     } else if (route === 'alertas') {
         page = <AlertsView data={data} submit={submit} />;
     } else if (route === 'usuarios') {
@@ -73,7 +75,7 @@ function App() {
     } else if (route === 'auditoria') {
         page = <AuditView data={data} />;
     } else if (route === 'sistema') {
-        page = <SystemView data={data} submit={submit} />;
+        page = <SystemView data={data} submit={submit} mutate={mutate} />;
     } else {
         page = <MessageView message="La página solicitada no existe." onHome={() => navigate('inicio')} />;
     }

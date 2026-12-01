@@ -17,13 +17,24 @@ class UsuarioController
     public function index(): void
     {
         $usuarios = $this->usuario->obtenerTodos();
-        $this->responder(['success' => true, 'usuarios' => $usuarios]);
+        $this->responder([
+            'success' => true,
+            'usuarios' => $usuarios,
+            'roles' => $this->usuario->obtenerRoles(),
+            'empleados' => $this->usuario->obtenerEmpleadosActivos()
+        ]);
     }
 
     public function guardar(): void
     {
         $datos = $this->datosSolicitud();
-        $idUsuario = filter_var($datos['id_usuario'] ?? null, FILTER_VALIDATE_INT);
+        $idUsuario = array_key_exists('id_usuario', $datos)
+            ? filter_var($datos['id_usuario'], FILTER_VALIDATE_INT)
+            : null;
+        if (array_key_exists('id_usuario', $datos) && !$idUsuario) {
+            $this->responder(['success' => false, 'message' => 'Identificador de usuario inválido.'], 422);
+            return;
+        }
         $nombreUsuario = trim((string) ($datos['nombre_usuario'] ?? ''));
         $email = trim((string) ($datos['email'] ?? ''));
 
@@ -35,13 +46,33 @@ class UsuarioController
             $this->responder(['success' => false, 'message' => 'El email no tiene un formato válido.'], 422);
             return;
         }
-        if (!$idUsuario && strlen((string) $datos['password']) < 8) {
+        if (!$idUsuario && mb_strlen((string) ($datos['password'] ?? ''), 'UTF-8') < 8) {
+            $this->responder(['success' => false, 'message' => 'La contraseña debe tener al menos 8 caracteres.'], 422);
+            return;
+        }
+
+        if ($idUsuario && !empty($datos['password']) && mb_strlen((string) $datos['password'], 'UTF-8') < 8) {
             $this->responder(['success' => false, 'message' => 'La contraseña debe tener al menos 8 caracteres.'], 422);
             return;
         }
 
         if (!$idUsuario && empty($datos['password'])) {
             $this->responder(['success' => false, 'message' => 'La contraseña es obligatoria.'], 422);
+            return;
+        }
+        if (isset($datos['estado']) && !in_array($datos['estado'], ['Activo', 'Inactivo'], true)) {
+            $this->responder(['success' => false, 'message' => 'El estado de la cuenta no es válido.'], 422);
+            return;
+        }
+        if (isset($datos['id_roles_present']) && !isset($datos['id_roles'])) {
+            $datos['id_roles'] = [];
+        }
+        if (isset($datos['id_roles']) && (!is_array($datos['id_roles'])
+            || array_filter($datos['id_roles'], static function ($role): bool {
+                $idRol = filter_var($role, FILTER_VALIDATE_INT);
+                return $idRol === false || $idRol < 1;
+            }))) {
+            $this->responder(['success' => false, 'message' => 'La selección de roles no es válida.'], 422);
             return;
         }
 

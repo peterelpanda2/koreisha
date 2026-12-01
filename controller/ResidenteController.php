@@ -14,15 +14,6 @@ class ResidenteController
 
     public function index(): void
     {
-        $texto = trim((string) ($_GET['buscar'] ?? ''));
-        $estado = trim((string) ($_GET['estado'] ?? ''));
-        $habitacion = filter_var($_GET['habitacion'] ?? null, FILTER_VALIDATE_INT) ?: null;
-        $residentes = $this->residente->buscar(
-            $texto,
-            in_array($estado, ['Activo', 'Baja'], true) ? $estado : '',
-            $habitacion
-        );
-
         $idDetalle = filter_var($_GET['api_id'] ?? null, FILTER_VALIDATE_INT);
         if ($idDetalle) {
             $ficha = $this->residente->obtenerFicha((int) $idDetalle);
@@ -34,6 +25,16 @@ class ResidenteController
             );
             return;
         }
+
+        $texto = trim((string) ($_GET['buscar'] ?? ''));
+        $estado = trim((string) ($_GET['estado'] ?? ''));
+        $habitacion = filter_var($_GET['habitacion'] ?? null, FILTER_VALIDATE_INT) ?: null;
+        $residentes = $this->residente->buscar(
+            $texto,
+            in_array($estado, ['Activo', 'Baja'], true) ? $estado : '',
+            $habitacion
+        );
+
         $this->responder(['success' => true, 'residentes' => $residentes]);
     }
 
@@ -184,11 +185,11 @@ class ResidenteController
                 $this->responder(['success' => false, 'message' => "El campo {$campo} es obligatorio."], 422);
                 return;
             }
-            if (isset($datos['dni']) && trim((string) $datos['dni']) !== ''
-                && !preg_match('/^[0-9A-Za-z-]{5,20}$/', trim((string) $datos['dni']))) {
-                $this->responder(['success' => false, 'message' => 'El DNI/documento no tiene un formato válido.'], 422);
-                return;
-            }
+        }
+        if (isset($datos['dni']) && trim((string) $datos['dni']) !== ''
+            && !preg_match('/^[0-9A-Za-z-]{5,20}$/', trim((string) $datos['dni']))) {
+            $this->responder(['success' => false, 'message' => 'El DNI/documento no tiene un formato válido.'], 422);
+            return;
         }
 
         $id = filter_var($datos['id_residente'] ?? null, FILTER_VALIDATE_INT) ?: null;
@@ -251,7 +252,10 @@ class ResidenteController
         $eliminados = $this->residente->eliminar((int) $id);
 
         if (str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')) {
-            $this->responder(['success' => true, 'message' => 'Residente eliminado.', 'eliminados' => $eliminados]);
+            $this->responder(
+                ['success' => $eliminados > 0, 'message' => $eliminados > 0 ? 'Baja registrada; se conserva el historial.' : 'No se encuentra el residente activo.'],
+                $eliminados > 0 ? 200 : 404
+            );
         } else {
             header('Location: index.php?action=residentes');
             exit;

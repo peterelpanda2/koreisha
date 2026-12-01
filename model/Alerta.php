@@ -6,41 +6,32 @@ class Alerta extends BaseModel
 {
     public function sincronizarTareasPendientes(): void
     {
-        $consulta = $this->db->query(
-            "SELECT t.id_tarea, t.descripcion, t.prioridad, r.id_residente
-             FROM tareas t
-             INNER JOIN planes_cuidados pc ON pc.id_plan = t.id_plan
-             INNER JOIN residentes r ON r.id_residente = pc.id_residente
-             WHERE t.estado IN ('Pendiente', 'En curso')"
-        );
-        $tareas = $consulta->fetchAll();
-        $bloquearTarea = $this->db->prepare(
-            'SELECT estado FROM tareas WHERE id_tarea = :id_tarea FOR UPDATE'
-        );
-        $buscar = $this->db->prepare(
-            "SELECT id_alerta FROM alertas
-             WHERE id_tarea = :id_tarea AND tipo = 'Tarea pendiente'
-               AND estado <> 'Resuelta'
-             LIMIT 1"
-        );
-        $crear = $this->db->prepare(
-            "INSERT INTO alertas
-             (id_residente, id_incidencia, id_tarea, fecha, tipo, mensaje, prioridad, estado)
-             VALUES (:id_residente, NULL, :id_tarea, NOW(), 'Tarea pendiente',
-                     :mensaje, :prioridad, 'Pendiente')"
-        );
-        foreach ($tareas as $tarea) {
-            $this->db->beginTransaction();
-            try {
-                $bloquearTarea->execute([':id_tarea' => $tarea['id_tarea']]);
-                $estadoTarea = $bloquearTarea->fetchColumn();
-                if (!in_array($estadoTarea, ['Pendiente', 'En curso'], true)) {
-                    $this->db->commit();
-                    continue;
-                }
+        $this->db->beginTransaction();
+        try {
+            $consulta = $this->db->query(
+                "SELECT t.id_tarea, t.descripcion, t.prioridad, r.id_residente
+                 FROM tareas t
+                 INNER JOIN planes_cuidados pc ON pc.id_plan = t.id_plan
+                 INNER JOIN residentes r ON r.id_residente = pc.id_residente
+                 WHERE t.estado IN ('Pendiente', 'En curso')
+                   AND (t.fecha_programada IS NULL OR t.fecha_programada <= NOW())
+                 FOR UPDATE"
+            );
+            $tareas = $consulta->fetchAll();
+            $buscar = $this->db->prepare(
+                "SELECT id_alerta FROM alertas
+                 WHERE id_tarea = :id_tarea AND tipo = 'Tarea pendiente'
+                 LIMIT 1"
+            );
+            $crear = $this->db->prepare(
+                "INSERT INTO alertas
+                 (id_residente, id_incidencia, id_tarea, fecha, tipo, mensaje, prioridad, estado)
+                 VALUES (:id_residente, NULL, :id_tarea, NOW(), 'Tarea pendiente',
+                         :mensaje, :prioridad, 'Pendiente')"
+            );
+            foreach ($tareas as $tarea) {
                 $buscar->execute([':id_tarea' => $tarea['id_tarea']]);
                 if ($buscar->fetchColumn()) {
-                    $this->db->commit();
                     continue;
                 }
                 $crear->execute([
@@ -53,23 +44,23 @@ class Alerta extends BaseModel
                 ]);
                 $id = (int) $this->db->lastInsertId();
                 $this->registrarAuditoria('INSERT', 'alertas', $id, 'Alerta generada por tarea pendiente.');
-                $this->db->commit();
-            } catch (Throwable $e) {
-                if ($this->db->inTransaction()) {
-                    $this->db->rollBack();
-                }
-                throw $e;
             }
-        }
 
-        $resolver = $this->db->prepare(
-            "UPDATE alertas a
-             INNER JOIN tareas t ON t.id_tarea = a.id_tarea
-             SET a.estado = 'Resuelta'
-             WHERE a.tipo = 'Tarea pendiente' AND a.estado <> 'Resuelta'
-               AND t.estado IN ('Completada', 'Cancelada')"
-        );
-        $resolver->execute();
+            $resolver = $this->db->prepare(
+                "UPDATE alertas a
+                 INNER JOIN tareas t ON t.id_tarea = a.id_tarea
+                 SET a.estado = 'Resuelta'
+                 WHERE a.tipo = 'Tarea pendiente' AND a.estado <> 'Resuelta'
+                   AND t.estado IN ('Completada', 'Cancelada')"
+            );
+            $resolver->execute();
+            $this->db->commit();
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
+        }
     }
 
     public function obtenerResumenTareas(): array

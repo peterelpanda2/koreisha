@@ -8,7 +8,7 @@ export default function UsersView({ data, user, submit, deactivate }) {
                 <PageTitle>Usuarios</PageTitle>
                 <div className="table-wrap w-full min-w-0 overflow-x-auto">
                     <table className="users-table">
-                        <thead><tr><th>Foto</th><th>Usuario</th><th>Email</th><th>Estado</th><th>Roles</th><th>Último acceso</th><th>Añadir/cambiar foto</th><th>Desactivar cuenta</th></tr></thead>
+                        <thead><tr><th>Foto</th><th>Usuario</th><th>Email</th><th>Estado</th><th>Roles</th><th>Último acceso</th><th>Editar cuenta</th><th>Desactivar cuenta</th></tr></thead>
                         <tbody>
                             {users.map((item) => (
                                 <tr key={item.id_usuario}>
@@ -16,9 +16,16 @@ export default function UsersView({ data, user, submit, deactivate }) {
                                     <td>{item.nombre_usuario}</td><td>{item.email}</td><td>{item.estado}</td><td>{item.roles ?? ''}</td><td>{item.ultimo_acceso ?? ''}</td>
                                     <td className="table-actions">
                                         <form className="grid gap-3" onSubmit={(event) => submit(event, 'guardar_usuario')}>
-                                            {['id_usuario', 'id_empleado', 'nombre_usuario', 'email', 'estado'].map((key) => <input key={key} type="hidden" name={key} value={item[key] ?? ''} />)}
-                                            <label>Foto<span className="required-indicator" aria-hidden="true">*</span><input type="file" name="foto_perfil" accept="image/jpeg,image/png,image/webp" required /></label>
-                                            <SubmitButton type="submit">Guardar foto</SubmitButton>
+                                            <input type="hidden" name="id_usuario" value={item.id_usuario} />
+                                            <input type="hidden" name="id_roles_present" value="1" />
+                                            <label>Nombre de usuario<input name="nombre_usuario" defaultValue={item.nombre_usuario} required /></label>
+                                            <label>Email<input type="email" name="email" defaultValue={item.email} required /></label>
+                                            <label>Empleado asociado<select name="id_empleado" defaultValue={item.id_empleado ?? ''}><option value="">Sin empleado asociado</option>{item.id_empleado && !(data.empleados ?? []).some((employee) => Number(employee.id_empleado) === Number(item.id_empleado)) && <option value={item.id_empleado}>Empleado asociado inactivo (#{item.id_empleado})</option>}{(data.empleados ?? []).map((employee) => <option key={employee.id_empleado} value={employee.id_empleado}>{employee.nombre} {employee.apellidos}</option>)}</select></label>
+                                            <label>Estado<select name="estado" defaultValue={item.estado}><option>Activo</option><option>Inactivo</option></select></label>
+                                            <label>Nueva contraseña (opcional)<input type="password" name="password" minLength="8" autoComplete="new-password" /></label>
+                                            <fieldset><legend>Roles</legend>{(data.roles ?? []).map((role) => <label key={role.id_rol}><input type="checkbox" name="id_roles[]" value={role.id_rol} defaultChecked={(item.id_roles ?? '').split(',').includes(String(role.id_rol))} /> {role.nombre}</label>)}</fieldset>
+                                            <label>Cambiar foto (opcional)<input type="file" name="foto_perfil" accept="image/jpeg,image/png,image/webp" /></label>
+                                            <SubmitButton type="submit">Guardar cambios</SubmitButton>
                                         </form>
                                     </td>
                                     <td className="table-actions">
@@ -36,13 +43,13 @@ export default function UsersView({ data, user, submit, deactivate }) {
             <Panel>
                 <h2 className="text-xl font-semibold text-emerald-950">Crear usuario</h2>
                 <form className="grid gap-4" onSubmit={(event) => submit(event, 'guardar_usuario')}>
-                    <label>ID empleado (opcional)<input type="number" name="id_empleado" min="1" /></label>
+                    <label>Empleado asociado (opcional)<select name="id_empleado" defaultValue=""><option value="">Sin empleado asociado</option>{(data.empleados ?? []).map((employee) => <option key={employee.id_empleado} value={employee.id_empleado}>{employee.nombre} {employee.apellidos}</option>)}</select></label>
                     <label>Nombre de usuario<span className="required-indicator" aria-hidden="true">*</span><input name="nombre_usuario" required /></label>
                     <label>Email<span className="required-indicator" aria-hidden="true">*</span><input type="email" name="email" required /></label>
                     <label>Contraseña<span className="required-indicator" aria-hidden="true">*</span><input type="password" name="password" required /></label>
                     <label>Estado<select name="estado"><option>Activo</option><option>Inactivo</option></select></label>
                     <label>Foto de perfil (JPG, PNG o WebP; máximo 5 MB)<input type="file" name="foto_perfil" accept="image/jpeg,image/png,image/webp" /></label>
-                    <fieldset><legend>Roles</legend>{[['1', 'Administrador'], ['2', 'Personal sanitario'], ['3', 'Empleado'], ['4', 'Supervisor']].map(([value, label]) => <label key={value}><input type="checkbox" name="id_roles[]" value={value} /> {label}</label>)}</fieldset>
+                    <fieldset><legend>Roles</legend>{(data.roles ?? []).map((role) => <label key={role.id_rol}><input type="checkbox" name="id_roles[]" value={role.id_rol} /> {role.nombre}</label>)}</fieldset>
                     <SubmitButton type="submit">Guardar usuario</SubmitButton>
                 </form>
             </Panel>

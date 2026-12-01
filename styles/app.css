@@ -121,6 +121,8 @@ tbody tr:hover { background: #f8fbf9; }
 .table-actions form { gap: 8px; margin: 0; }
 .table-actions label { min-width: 185px; }
 .table-actions button { width: 100%; white-space: nowrap; }
+.table-actions.delete-action-cell { min-width: 0; }
+.table-actions.delete-action-cell button.delete-icon-button { width: 42px; }
 
 form { display: grid; gap: 14px; }
 label { display: block; color: #40524b; font-size: .92rem; font-weight: 600; }
@@ -171,6 +173,8 @@ button, .button {
 button:hover, .button:hover { background: var(--green-950); transform: translateY(-1px); }
 button.danger, .danger { background: #a84343; }
 button.danger:hover, .danger:hover { background: #812f2f; }
+.delete-icon-button { width: 42px; min-width: 42px; min-height: 42px; padding: 9px; }
+.delete-icon-button svg { display: block; width: 20px; height: 20px; }
 .login { width: min(440px, calc(100% - 32px)); min-height: auto; margin: 64px auto; }
 .login .panel { padding: 32px; }
 .mensaje-error { color: #a83232; }

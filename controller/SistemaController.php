@@ -63,6 +63,25 @@ class SistemaController
         }
     }
 
+    public function restaurarCopia(): void
+    {
+        $datos = $this->datosSolicitud();
+        $idCopia = filter_var($datos['id_copia'] ?? null, FILTER_VALIDATE_INT);
+        if (!$idCopia) {
+            $this->responder(['success' => false, 'message' => 'Identificador de copia inválido.'], 422);
+            return;
+        }
+        try {
+            $this->copiaSeguridad->restaurar((int) $idCopia);
+            $this->responder(['success' => true, 'message' => 'Copia restaurada. La base de datos refleja el estado de esa fecha.']);
+        } catch (InvalidArgumentException $error) {
+            $this->responder(['success' => false, 'message' => $error->getMessage()], 404);
+        } catch (Throwable $error) {
+            error_log('Error al restaurar copia de seguridad: ' . $error->getMessage());
+            $this->responder(['success' => false, 'message' => 'No se pudo restaurar la copia: ' . $error->getMessage()], 500);
+        }
+    }
+
     private function datosSolicitud(): array
     {
         $datos = json_decode(file_get_contents('php://input'), true);

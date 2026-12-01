@@ -122,6 +122,7 @@ CREATE TABLE registros_sanitarios (
   id_registro INT AUTO_INCREMENT PRIMARY KEY,
   id_historia INT NOT NULL,
   id_empleado INT NULL,
+  id_usuario INT NULL,
   fecha DATETIME NOT NULL,
   tipo VARCHAR(80),
   descripcion TEXT,
@@ -147,6 +148,7 @@ CREATE TABLE administraciones_medicacion (
   fecha_hora DATETIME NOT NULL,
   estado VARCHAR(30) NOT NULL,
   id_empleado INT NULL,
+  id_usuario INT NULL,
   observaciones TEXT,
   FOREIGN KEY (id_medicacion) REFERENCES medicaciones(id_medicacion),
   FOREIGN KEY (id_empleado) REFERENCES empleados(id_empleado),
@@ -197,6 +199,7 @@ CREATE TABLE incidencias (
   id_incidencia INT AUTO_INCREMENT PRIMARY KEY,
   id_residente INT NOT NULL,
   id_empleado INT NULL,
+  id_usuario INT NULL,
   fecha DATETIME NOT NULL,
   tipo VARCHAR(80),
   descripcion TEXT NOT NULL,
@@ -264,6 +267,24 @@ CREATE TABLE rol_permiso (
   PRIMARY KEY (id_rol, id_permiso),
   FOREIGN KEY (id_rol) REFERENCES roles(id_rol),
   FOREIGN KEY (id_permiso) REFERENCES permisos(id_permiso)
+) ENGINE=InnoDB;
+
+ALTER TABLE registros_sanitarios
+  ADD CONSTRAINT fk_registro_sanitario_usuario
+  FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario);
+ALTER TABLE administraciones_medicacion
+  ADD CONSTRAINT fk_admin_medicacion_usuario
+  FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario);
+ALTER TABLE incidencias
+  ADD CONSTRAINT fk_incidencias_usuario
+  FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario);
+
+CREATE TABLE intentos_login (
+  clave_hash CHAR(64) PRIMARY KEY,
+  intentos TINYINT UNSIGNED NOT NULL,
+  ventana_inicio DATETIME NOT NULL,
+  bloqueado_hasta DATETIME NULL,
+  INDEX idx_intentos_login_ventana (ventana_inicio)
 ) ENGINE=InnoDB;
 
 -- ============================================================

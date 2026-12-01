@@ -14,12 +14,15 @@ $routes = [
     'sanitario' => ['GET' => 'sanitario', 'POST' => 'guardar_dato_sanitario'],
     'medicaciones' => ['GET' => 'medicaciones', 'POST' => 'guardar_medicacion'],
     'tareas' => ['GET' => 'gestion', 'POST' => 'guardar_tarea'],
+    'empleados' => ['POST' => 'guardar_empleado'],
+    'planes' => ['POST' => 'guardar_plan'],
     'incidencias' => ['GET' => 'gestion', 'POST' => 'guardar_incidencia'],
     'alertas' => ['GET' => 'alertas'],
     'usuarios' => ['GET' => 'usuarios', 'POST' => 'guardar_usuario'],
     'informes' => ['GET' => 'informes', 'POST' => 'generar_informe'],
     'auditoria' => ['GET' => 'auditoria'],
-    'copias-seguridad' => ['GET' => 'sistema', 'POST' => 'crear_copia']
+    'copias-seguridad' => ['GET' => 'sistema', 'POST' => 'crear_copia'],
+    'copias-seguridad/restaurar' => ['POST' => 'restaurar_copia']
 ];
 
 $routeParameters = [];

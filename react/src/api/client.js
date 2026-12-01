@@ -26,6 +26,8 @@ function apiTarget(action, method, data, formData, query) {
         tareas: ['/api/tareas', 'GET'],
         incidencias: ['/api/incidencias', 'GET'],
         guardar_tarea: ['/api/tareas', 'POST'],
+        guardar_empleado: ['/api/empleados', 'POST'],
+        guardar_plan: ['/api/planes', 'POST'],
         guardar_incidencia: ['/api/incidencias', 'POST'],
         actualizar_seguimiento_incidencia: [`/api/incidencias/${id('id_incidencia')}/seguimiento`, 'PATCH'],
         cambiar_estado_tarea: [`/api/tareas/${id('id_tarea')}/estado`, 'PATCH'],
@@ -37,7 +39,8 @@ function apiTarget(action, method, data, formData, query) {
         generar_informe: ['/api/informes', 'POST'],
         auditoria: ['/api/auditoria', 'GET'],
         sistema: ['/api/copias-seguridad', 'GET'],
-        crear_copia: ['/api/copias-seguridad', 'POST']
+        crear_copia: ['/api/copias-seguridad', 'POST'],
+        restaurar_copia: ['/api/copias-seguridad/restaurar', 'POST']
     };
 
     if (action === 'guardar_residente') {

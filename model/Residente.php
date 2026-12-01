@@ -452,7 +452,9 @@ class Residente extends BaseModel
     {
         if ($id !== null) {
             $consulta = $this->db->prepare(
-                'SELECT estado, fecha_baja FROM residentes WHERE id_residente = :id'
+                'SELECT nombre, apellidos, dni, fecha_nacimiento, direccion, telefono, fecha_ingreso,
+                        estado, fecha_baja, foto_perfil
+                 FROM residentes WHERE id_residente = :id'
             );
             $consulta->execute([':id' => $id]);
             $actual = $consulta->fetch();
@@ -486,7 +488,29 @@ class Residente extends BaseModel
             $parametros[':id'] = $id;
             $consulta = $this->db->prepare($sql);
             $consulta->execute($parametros);
-            $this->registrarAuditoria('UPDATE', 'residentes', $id, 'Actualización de ficha de residente.');
+            $etiquetas = [
+                'nombre' => 'nombre',
+                'apellidos' => 'apellidos',
+                'dni' => 'documento',
+                'fecha_nacimiento' => 'fecha de nacimiento',
+                'direccion' => 'dirección',
+                'telefono' => 'teléfono',
+                'fecha_ingreso' => 'fecha de ingreso',
+                'foto_perfil' => 'foto de perfil'
+            ];
+            $cambios = [];
+            foreach ($etiquetas as $campo => $etiqueta) {
+                $nuevo = $campo === 'foto_perfil' ? $parametros[':foto_perfil'] ?? $actual[$campo] : $parametros[':' . $campo];
+                if ((string) ($actual[$campo] ?? '') !== (string) ($nuevo ?? '')) {
+                    $cambios[] = $etiqueta;
+                }
+            }
+            $this->registrarAuditoria(
+                'UPDATE',
+                'residentes',
+                $id,
+                $cambios ? 'Campos modificados: ' . implode(', ', $cambios) . '.' : 'No se detectaron cambios en la ficha.'
+            );
             return $id;
         }
 
@@ -500,13 +524,13 @@ class Residente extends BaseModel
 
     public function eliminar(int $id): int
     {
-        $foto = $this->obtenerFotoPerfil($id);
-        $consulta = $this->db->prepare('DELETE FROM residentes WHERE id_residente = :id');
+        $consulta = $this->db->prepare(
+            "UPDATE residentes SET estado = 'Baja', fecha_baja = COALESCE(fecha_baja, CURDATE())
+             WHERE id_residente = :id AND estado <> 'Baja'"
+        );
         $consulta->execute([':id' => $id]);
         if ($consulta->rowCount() > 0) {
-            require_once __DIR__ . '/PerfilFoto.php';
-            PerfilFoto::eliminar($foto);
-            $this->registrarAuditoria('DELETE', 'residentes', $id, 'Eliminación de ficha de residente.');
+            $this->registrarAuditoria('UPDATE', 'residentes', $id, 'Baja del residente; se conserva el historial.');
         }
         return $consulta->rowCount();
     }

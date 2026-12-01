@@ -10,16 +10,42 @@ Aplicacion de gestion residencial con PHP, MySQL, React y Tailwind CSS.
 
 ## Preparacion local
 
-1. Crea la base de datos importando `config/schema.sql`. Este archivo contiene solo la estructura; no incluye cuentas ni datos personales de demostracion.
-2. Configura la conexion de MySQL en `config/database.php`.
-3. Aplica las migraciones necesarias de `config/migrations/`.
-4. Instala y compila los recursos del cliente:
+1. Crea la base de datos importando `config/schema.sql`.
+2. Configura la conexion de MySQL con variables de entorno. En PowerShell, por ejemplo:
+
+   ```powershell
+   $env:KOREISHA_DB_HOST = "localhost"
+   $env:KOREISHA_DB_NAME = "gestion_residencia"
+   $env:KOREISHA_DB_USER = "koreisha_app"
+   $env:KOREISHA_DB_PASSWORD = "una-clave-segura"
+   ```
+
+   El usuario y la contrasena son obligatorios; no se usa `root` ni se incluyen credenciales en el codigo.
+3. Prepara los permisos y la primera cuenta administradora desde una terminal. Define credenciales propias; el script no incluye una contraseña predeterminada:
+
+   ```sh
+   # PowerShell
+   $env:KOREISHA_ADMIN_USERNAME = "admin"
+   $env:KOREISHA_ADMIN_EMAIL = "admin@example.org"
+   $env:KOREISHA_ADMIN_PASSWORD = "una-frase-secreta-de-16-o-mas-caracteres"
+   php config/seed_initial_data.php
+   ```
+
+   El script se puede volver a ejecutar sin cambiar la contraseña de una cuenta existente. En instalaciones existentes, vuelve a ejecutarlo despues de aplicar las migraciones para sincronizar los roles y permisos.
+4. Aplica en orden las migraciones de `config/migrations/` (`001` y `002`) a las instalaciones existentes.
+5. Instala y compila los recursos del cliente:
 
    ```sh
    npm install
    npm run react:build
    ```
 
-5. Sirve el proyecto desde Apache/PHP y abre `index.php`.
+6. Sirve el proyecto desde Apache/PHP y abre `index.php`.
 
-No se proporcionan cuentas de acceso predeterminadas. Crea las cuentas y asigna sus roles conforme al proceso de administracion de tu instalacion.
+No se proporcionan credenciales predeterminadas. Los scripts `config/add_profile_photos.sql`, `config/add_report_file.sql` y `config/add_task_fields.sql` se pueden ejecutar también en instalaciones donde esas columnas ya existan.
+
+## Copias de seguridad
+
+Las copias requieren una clave `KOREISHA_BACKUP_KEY` de al menos 32 caracteres y se cifran con AES-256-GCM antes de guardarse. Por defecto se almacenan en una carpeta del directorio temporal del sistema, fuera del sitio web. Para usar otro volumen o almacenamiento montado, configura `KOREISHA_BACKUP_DIR` con una ruta escribible que también esté fuera del directorio web. Conserva una copia segura de la clave: sin ella no se pueden restaurar los archivos.
+
+Para activar la sincronización de alertas vencidas y una copia completa diaria, programa `php config/run_scheduled_tasks.php` una vez al día con el Programador de tareas de Windows o cron. La restauración desde la pantalla de sistema reemplaza el contenido actual de la base de datos por el de la copia elegida. El proceso genera copias completas; las incrementales basadas en binlogs requieren habilitar y conservar los binary logs de MySQL en el servidor.

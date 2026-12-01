@@ -34,18 +34,34 @@ class AuthController
             return;
         }
 
+        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        $bloqueo = $this->usuario->segundosBloqueoLogin($nombreUsuario, $ip);
+        if ($bloqueo > 0) {
+            header('Retry-After: ' . $bloqueo);
+            $this->responder(['success' => false, 'message' => 'Demasiados intentos. Espera antes de volver a intentarlo.'], 429);
+            return;
+        }
+
         $usuario = $this->usuario->buscarPorNombre($nombreUsuario);
 
         if (!$usuario || $usuario['estado'] !== 'Activo' || !password_verify($password, $usuario['password_hash'])) {
+            $bloqueo = $this->usuario->registrarIntentoLogin($nombreUsuario, $ip);
+            if ($bloqueo > 0) {
+                header('Retry-After: ' . $bloqueo);
+                $this->responder(['success' => false, 'message' => 'Demasiados intentos. Espera antes de volver a intentarlo.'], 429);
+                return;
+            }
             $this->responder(['success' => false, 'message' => 'Credenciales incorrectas.'], 401);
             return;
         }
 
+        $this->usuario->limpiarIntentosLogin($nombreUsuario, $ip);
         session_regenerate_id(true);
         $_SESSION['usuario_id'] = (int) $usuario['id_usuario'];
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
         $this->usuario->actualizarUltimoAcceso((int) $usuario['id_usuario']);
+        $this->usuario->registrarInicioSesion((int) $usuario['id_usuario']);
         $perfil = $this->usuario->obtenerPerfilCabecera((int) $usuario['id_usuario']);
         if ($perfil !== null) {
             $_SESSION['usuario_nombre'] = $perfil['nombre_usuario'];

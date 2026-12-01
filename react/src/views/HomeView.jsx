@@ -8,7 +8,7 @@ export default function HomeView({ permissions, navigate, data }) {
             <Panel>
                 <PageTitle>Panel principal</PageTitle>
                 <p className="leading-relaxed text-slate-600">Bienvenido a la aplicación de gestión de la residencia.</p>
-                {permissions.includes('tareas.gestionar') && (
+                {permissions.includes('tareas.consultar') && (
                     <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950" role="status">
                         <p className="font-semibold">Tareas pendientes: {data.alertas_pendientes ?? 0} alertas sin leer</p>
                         <p>{data.tareas_con_alerta ?? 0} tareas todavía requieren atención.</p>
