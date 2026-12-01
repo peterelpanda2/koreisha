@@ -1,6 +1,6 @@
 # Informe de validación en tiempo de ejecución
 
-**Generado:** 2026-12-01
+**Generado:** 2026-12-01T18:25:36+01:00
 **Proyecto:** `C:\xampp\htdocs\projectoterceraedad`
 
 ## Resumen
