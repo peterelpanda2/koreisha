@@ -4,7 +4,7 @@ Aplicacion de gestion residencial desarrollada con PHP, MySQL, React y Tailwind 
 
 ## Demo publica
 
-**Enlace:** pendiente de validar el primer despliegue de Vercel. La instancia TiDB, el esquema y las variables de conexion de Production ya estan configurados; se añadira el enlace cuando la pagina y el acceso de prueba funcionen.
+**Enlace:** [https://koreisha.vercel.app](https://koreisha.vercel.app). La pagina esta desplegada; la conexion a TiDB sigue pendiente de verificacion en Production.
 
 ## Despliegue en Vercel con TiDB Cloud
 
