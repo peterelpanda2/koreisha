@@ -51,6 +51,12 @@ Las copias requieren una clave `KOREISHA_BACKUP_KEY` de al menos 32 caracteres y
 
 Para activar la sincronización de alertas vencidas y una copia completa diaria, programa `php config/run_scheduled_tasks.php` una vez al día con el Programador de tareas de Windows o cron. La restauración desde la pantalla de sistema reemplaza el contenido actual de la base de datos por el de la copia elegida. El proceso genera copias completas; las incrementales basadas en binlogs requieren habilitar y conservar los binary logs de MySQL en el servidor.
 
+## Staging privado en GitHub Codespaces
+
+El repositorio incluye un entorno Codespaces con PHP, MySQL y los permisos inicializados automáticamente. En GitHub, abre **Code > Codespaces > Create codespace on main**. Cuando termine la preparación, el puerto `8081` se abrirá como privado; solo tú podrás acceder al sitio. Inicia sesión con cualquiera de las cuentas listadas abajo y consulta sus contraseñas en el archivo local `credenciales_pruebas.txt`. Ese archivo no se sube a GitHub ni se copia al Codespace; comparte las claves con los testers autorizados por un canal seguro.
+
+La base de datos vive dentro del Codespace y se elimina al borrar ese Codespace. Para que otras personas prueben la app, deben tener acceso al repositorio y crear su propio Codespace; no cambies la visibilidad del puerto a pública.
+
 ## Pruebas automatizadas
 
 La suite Playwright cubre los casos PT-01 a PT-10. Ejecútala únicamente contra una base de datos de pruebas aislada con `config/schema.sql`, las migraciones aplicadas y los permisos inicializados con `config/seed_initial_data.php`. El esquema crea estas seis cuentas ficticias:

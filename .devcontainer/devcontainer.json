@@ -1,0 +1,23 @@
+{
+  "name": "Koreisha private test staging",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspace",
+  "shutdownAction": "stopCompose",
+  "initializeCommand": "bash .devcontainer/init-codespaces.sh",
+  "postCreateCommand": "bash .devcontainer/setup-codespaces.sh",
+  "postStartCommand": "bash .devcontainer/start-codespaces.sh",
+  "forwardPorts": [8081],
+  "portsAttributes": {
+    "8081": {
+      "label": "Koreisha private staging",
+      "onAutoForward": "openBrowser",
+      "visibility": "private"
+    }
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "22"
+    }
+  }
+}

@@ -4,6 +4,8 @@
 /.env
 /.env.*
 !/.env.example
+/.devcontainer/app.env
+/.devcontainer/mysql.env
 /.vscode/
 /assets/backups/*
 !/assets/backups/.htaccess
