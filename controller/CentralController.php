@@ -18,7 +18,7 @@ class CentralController
     {
         $this->db = $db;
 
-        iniciarSesionSegura();
+        iniciarSesionSegura($this->db);
     }
 
     /**

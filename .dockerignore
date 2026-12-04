@@ -1,0 +1,14 @@
+.git
+.devcontainer
+.vscode
+node_modules
+tests
+assets/backups
+assets/private
+assets/reports
+credenciales_pruebas.txt
+credenciales.txt
+.env
+.env.*
+!.env.example
+koreisha-entrega.zip

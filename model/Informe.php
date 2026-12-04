@@ -71,8 +71,7 @@ class Informe extends BaseModel
             $logoJpeg
         );
 
-        $directorio = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'assets'
-            . DIRECTORY_SEPARATOR . 'reports';
+        $directorio = $this->directorioInformes();
         if (!is_dir($directorio) && !mkdir($directorio, 0750, true) && !is_dir($directorio)) {
             throw new RuntimeException('No se pudo crear el directorio de informes.');
         }
@@ -143,8 +142,7 @@ class Informe extends BaseModel
         }
 
         return [
-            'ruta' => dirname(__DIR__) . DIRECTORY_SEPARATOR . 'assets'
-                . DIRECTORY_SEPARATOR . 'reports' . DIRECTORY_SEPARATOR . $informe['archivo'],
+            'ruta' => $this->directorioInformes() . DIRECTORY_SEPARATOR . $informe['archivo'],
             'nombre' => $informe['archivo'],
             'mime' => self::FORMATS[$informe['formato']]['mime'],
             'tipo' => $informe['tipo']
@@ -163,6 +161,17 @@ class Informe extends BaseModel
             throw new InvalidArgumentException('Formato de fecha no válido.');
         }
         return $valor->format('Y-m-d');
+    }
+
+    private function directorioInformes(): string
+    {
+        $configurado = trim((string) getenv('KOREISHA_REPORT_DIR'));
+        if ($configurado !== '') {
+            return rtrim($configurado, '/\\');
+        }
+
+        return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'assets'
+            . DIRECTORY_SEPARATOR . 'reports';
     }
 
     private function obtenerDatosResidentes(?int $idResidente): array

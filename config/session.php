@@ -1,6 +1,6 @@
 <?php
 
-function iniciarSesionSegura(): void
+function iniciarSesionSegura(?PDO $database = null): void
 {
     if (session_status() !== PHP_SESSION_NONE) {
         return;
@@ -15,10 +15,24 @@ function iniciarSesionSegura(): void
         throw new RuntimeException('No se pudo activar la configuración segura de sesión.');
     }
 
+    if (getenv('KOREISHA_SESSION_DRIVER') === 'database') {
+        require_once __DIR__ . '/database.php';
+        require_once __DIR__ . '/DatabaseSessionHandler.php';
+        $database = $database ?? (new Database())->conectar();
+        $handler = new DatabaseSessionHandler($database);
+        if (!session_set_save_handler($handler, true)) {
+            throw new RuntimeException('No se pudo configurar el almacenamiento persistente de sesiones.');
+        }
+    } elseif (getenv('KOREISHA_SESSION_DRIVER') !== false
+        && getenv('KOREISHA_SESSION_DRIVER') !== ''
+        && getenv('KOREISHA_SESSION_DRIVER') !== 'files') {
+        throw new RuntimeException('KOREISHA_SESSION_DRIVER debe ser "files" o "database".');
+    }
+
     if (!session_set_cookie_params([
         'lifetime' => 0,
         'path' => '/',
-        'secure' => $httpsActivo,
+        'secure' => $httpsActivo || getenv('VERCEL') === '1',
         'httponly' => true,
         'samesite' => 'Lax'
     ])) {

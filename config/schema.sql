@@ -324,6 +324,13 @@ CREATE TABLE copias_seguridad (
   FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
 ) ENGINE=InnoDB;
 
+CREATE TABLE sesiones_web (
+  session_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  session_data MEDIUMBLOB NOT NULL,
+  last_activity INT UNSIGNED NOT NULL,
+  INDEX idx_sesiones_web_activity (last_activity)
+) ENGINE=InnoDB;
+
 -- TEST FIXTURES ONLY: these accounts use passwords documented outside the web root.
 INSERT INTO roles (nombre, descripcion) VALUES
   ('Administrador', 'Rol de prueba con acceso completo.'),
@@ -333,12 +340,12 @@ INSERT INTO roles (nombre, descripcion) VALUES
 ON DUPLICATE KEY UPDATE descripcion = VALUES(descripcion);
 
 INSERT INTO usuarios (nombre_usuario, email, password_hash, estado) VALUES
-  ('admin_pruebas', 'admin.pruebas@example.test', '$2y$10$1yJJ021M1g5p4RpaircCmeh3ydEuWZOm17sl9u/qq3xsMIgg5x8Mu', 'Activo'),
-  ('sanitario_pruebas', 'sanitario.pruebas@example.test', '$2y$10$QuQWx00rfMGbN6CTt.AGle2TOnRQ9UQzWIMk/nzGFE0Z7rlFOnJoS', 'Activo'),
-  ('empleado_pruebas', 'empleado.pruebas@example.test', '$2y$10$3.44z1Rkf0V3cXew0o99FOT6/2JnoHBWhSPuE7yS0ZZAslX/WqDbG', 'Activo'),
-  ('supervisor_pruebas', 'supervisor.pruebas@example.test', '$2y$10$2P3xDdfrn0UDDudCW/ZD6eceUBCt47RTuhzM1vRev0wxdPOXz2W5K', 'Activo'),
-  ('sanitario_pruebas_2', 'sanitario.pruebas.2@example.test', '$2y$10$NyrZlPJJJqd1q9M4nzXQIeylVhz5Tzs3rNj4X.6KtCKcHGudJ50EW', 'Activo'),
-  ('empleado_pruebas_2', 'empleado.pruebas.2@example.test', '$2y$10$VB5uqp2R2zOXIDtjqkj94ucm8OmmuzDixjgXCVRZh1EC7v30RQP3y', 'Activo')
+  ('admin_pruebas', 'admin.pruebas@example.test', '$2y$10$PUSQHvozx2rN9RzCC/ggcOFXehXSJoWw3TyYUERKMPUxKdX3G7Cxu', 'Activo'),
+  ('sanitario_pruebas', 'sanitario.pruebas@example.test', '$2y$10$oiU3XFgQo.nHGavFoVFcs.otGNmu3dLoUW/wskULYtYd0PEm.caVi', 'Activo'),
+  ('empleado_pruebas', 'empleado.pruebas@example.test', '$2y$10$bRC9rQeK8R7nCD0sQHxCYOQtGtzLdX1.qjFGqbIyO1HFxgejBkCJu', 'Activo'),
+  ('supervisor_pruebas', 'supervisor.pruebas@example.test', '$2y$10$uzW5UuXsblz8xrpzobpu4uGhaE8Uv3jV2ITB9nckOg.I4w7FX6Bj.', 'Activo'),
+  ('sanitario_pruebas_2', 'sanitario.pruebas.2@example.test', '$2y$10$y9Nyb5tYcvo9yy5x9D2pyer7GOZUmCfy.witEJ7.WlTBaBpZSfFZW', 'Activo'),
+  ('empleado_pruebas_2', 'empleado.pruebas.2@example.test', '$2y$10$IV0ZRTuCK./8d2./jeBguuzI6T1tHk8onDMJlIiATZgiyKFZVetM2', 'Activo')
 ON DUPLICATE KEY UPDATE
   email = VALUES(email),
   password_hash = VALUES(password_hash),

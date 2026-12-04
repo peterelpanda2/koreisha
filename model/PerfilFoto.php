@@ -39,9 +39,7 @@ class PerfilFoto
         }
 
         $prefijo = $tipo === 'usuarios' ? 'usuario-' : 'anciano-';
-        $directorio = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'assets'
-            . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'profile-photos'
-            . DIRECTORY_SEPARATOR . $tipo;
+        $directorio = self::directorioBase() . DIRECTORY_SEPARATOR . $tipo;
         if (!is_dir($directorio) && !mkdir($directorio, 0750, true) && !is_dir($directorio)) {
             throw new RuntimeException('No se pudo preparar el almacenamiento privado de fotos.');
         }
@@ -93,10 +91,20 @@ class PerfilFoto
             return null;
         }
 
-        $base = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'assets'
-            . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'profile-photos';
+        $base = self::directorioBase();
         $archivo = $base . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, substr($ruta, strlen('profile-photos/')));
 
         return $archivo;
+    }
+
+    private static function directorioBase(): string
+    {
+        $configurado = trim((string) getenv('KOREISHA_PROFILE_PHOTO_DIR'));
+        if ($configurado !== '') {
+            return rtrim($configurado, '/\\');
+        }
+
+        return dirname(__DIR__) . DIRECTORY_SEPARATOR . 'assets'
+            . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'profile-photos';
     }
 }

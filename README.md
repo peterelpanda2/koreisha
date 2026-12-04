@@ -1,65 +1,27 @@
 # Koreisha
 
-Aplicacion de gestion residencial con PHP, MySQL, React y Tailwind CSS.
+Aplicacion de gestion residencial desarrollada con PHP, MySQL, React y Tailwind CSS.
 
-## Requisitos
+## Demo publica
 
-- PHP 8 o posterior, con PDO MySQL
-- MySQL 8 o MariaDB compatible
-- Node.js compatible con Vite 8
+**Enlace:** pendiente de completar la configuracion inicial de Vercel y la base de datos. Se añadira aqui cuando el primer despliegue este disponible.
 
-## Preparacion local
+## Despliegue en Vercel
 
-1. Crea la base de datos importando `config/schema.sql`.
-   El esquema incluye seis cuentas ficticias para pruebas. No lo importes en producción. El archivo local `credenciales_pruebas.txt` contiene sus contraseñas, está excluido de Git y Apache bloquea su acceso web mediante `.htaccess`.
-2. Configura la conexion de MySQL con variables de entorno. En PowerShell, por ejemplo:
+El repositorio incluye un `Dockerfile` para ejecutar PHP y compilar el frontend React en el runtime de contenedores de Vercel. Ese runtime esta en beta; comprueba sus limites y disponibilidad para el plan de Vercel elegido antes de publicar.
 
-   ```powershell
-   $env:KOREISHA_DB_HOST = "localhost"
-   $env:KOREISHA_DB_NAME = "gestion_residencia"
-   $env:KOREISHA_DB_USER = "koreisha_app"
-   $env:KOREISHA_DB_PASSWORD = "una-clave-segura"
-   ```
+1. Crea una instancia **Free** MySQL-compatible en [TiDB Cloud Starter](https://www.pingcap.com/tidb-cloud-starter-pricing-details/), no una instancia Scalable de pago. La cuota gratuita mensual por instancia elegible incluye 5 GiB de almacenamiento de filas, 5 GiB columnar y 50 millones de Request Units. TiDB limita la instancia Free al agotar la cuota; no la actualices a Scalable si necesitas mantener el coste en $0. Consulta los [limites y condiciones vigentes](https://www.pingcap.com/pricing/).
+2. Inicializa la base con `config/schema.sql`. Para una base existente, aplica las migraciones `config/migrations/001_registro_administracion_medicacion.sql`, `002_seguridad_auditoria.sql` y `003_persistent_web_sessions.sql` en ese orden.
+3. Importa el repositorio en Vercel y conserva el `Dockerfile` en la raiz. En las variables de entorno de produccion configura `KOREISHA_DB_HOST`, `KOREISHA_DB_NAME`, `KOREISHA_DB_USER`, `KOREISHA_DB_PASSWORD` y `KOREISHA_BACKUP_KEY` (minimo 32 caracteres). TiDB Cloud usa el puerto `4000` y TLS; el contenedor configura esos valores por defecto. Guarda las credenciales solo en el panel de Vercel, nunca en Git ni en el README.
+4. Espera a que termine el despliegue y publica en este README la URL asignada por Vercel. La aplicacion usa sesiones persistidas en la base de datos.
 
-   El usuario y la contrasena son obligatorios; no se usa `root` ni se incluyen credenciales en el codigo.
-3. Prepara los permisos y la primera cuenta administradora desde una terminal. Define credenciales propias; el script no incluye una contraseña predeterminada:
+El esquema contiene seis cuentas ficticias con roles diferentes. Sus contraseñas se han rotado y se guardan solo en `credenciales_pruebas.txt`, un archivo local ignorado por Git y bloqueado frente al acceso web. Comparte las credenciales con los testers por un canal privado, no las publiques junto al enlace.
 
-   ```sh
-   # PowerShell
-   $env:KOREISHA_ADMIN_USERNAME = "admin"
-   $env:KOREISHA_ADMIN_EMAIL = "admin@example.org"
-   $env:KOREISHA_ADMIN_PASSWORD = "una-frase-secreta-de-16-o-mas-caracteres"
-   php config/seed_initial_data.php
-   ```
+Este despliegue usa almacenamiento temporal `/tmp` para fotos de perfil, informes y copias de seguridad; esos archivos pueden desaparecer al reiniciar o cambiar de instancia. No almacenes informacion personal real ni dependas de esas funciones para conservar datos. La base gratuita y el runtime de Vercel estan pensados aqui para una demostracion, no para datos de produccion.
 
-   El script se puede volver a ejecutar sin cambiar la contraseña de una cuenta existente. En instalaciones existentes, vuelve a ejecutarlo despues de aplicar las migraciones para sincronizar los roles y permisos.
-4. Aplica en orden las migraciones de `config/migrations/` (`001` y `002`) a las instalaciones existentes.
-5. Instala y compila los recursos del cliente:
+## Pruebas
 
-   ```sh
-   npm install
-   npm run react:build
-   ```
-
-6. Sirve el proyecto desde Apache/PHP y abre `index.php`.
-
-Las cuentas incluidas en el esquema son únicamente para testing y no deben usarse en producción. Los scripts `config/add_profile_photos.sql`, `config/add_report_file.sql` y `config/add_task_fields.sql` se pueden ejecutar también en instalaciones donde esas columnas ya existan.
-
-## Copias de seguridad
-
-Las copias requieren una clave `KOREISHA_BACKUP_KEY` de al menos 32 caracteres y se cifran con AES-256-GCM antes de guardarse. Por defecto se almacenan en una carpeta del directorio temporal del sistema, fuera del sitio web. Para usar otro volumen o almacenamiento montado, configura `KOREISHA_BACKUP_DIR` con una ruta escribible que también esté fuera del directorio web. Conserva una copia segura de la clave: sin ella no se pueden restaurar los archivos.
-
-Para activar la sincronización de alertas vencidas y una copia completa diaria, programa `php config/run_scheduled_tasks.php` una vez al día con el Programador de tareas de Windows o cron. La restauración desde la pantalla de sistema reemplaza el contenido actual de la base de datos por el de la copia elegida. El proceso genera copias completas; las incrementales basadas en binlogs requieren habilitar y conservar los binary logs de MySQL en el servidor.
-
-## Staging privado en GitHub Codespaces
-
-El repositorio incluye un entorno Codespaces con PHP, MySQL y los permisos inicializados automáticamente. En GitHub, abre **Code > Codespaces > Create codespace on main**. Cuando termine la preparación, el puerto `8081` se abrirá como privado; solo tú podrás acceder al sitio. Inicia sesión con cualquiera de las cuentas listadas abajo y consulta sus contraseñas en el archivo local `credenciales_pruebas.txt`. Ese archivo no se sube a GitHub ni se copia al Codespace; comparte las claves con los testers autorizados por un canal seguro.
-
-La base de datos vive dentro del Codespace y se elimina al borrar ese Codespace. Para que otras personas prueben la app, deben tener acceso al repositorio y crear su propio Codespace; no cambies la visibilidad del puerto a pública.
-
-## Pruebas automatizadas
-
-La suite Playwright cubre los casos PT-01 a PT-10. Ejecútala únicamente contra una base de datos de pruebas aislada con `config/schema.sql`, las migraciones aplicadas y los permisos inicializados con `config/seed_initial_data.php`. El esquema crea estas seis cuentas ficticias:
+La suite automatizada de Playwright cubre los casos PT-01 a PT-10. Ejecutala solo contra una base aislada de pruebas; PT-02 genera datos de rendimiento y PT-09 restaura una copia. Las seis cuentas de prueba y sus roles son:
 
 | Usuario | Rol |
 | --- | --- |
@@ -69,40 +31,3 @@ La suite Playwright cubre los casos PT-01 a PT-10. Ejecútala únicamente contra
 | `supervisor_pruebas` | Supervisor |
 | `sanitario_pruebas_2` | Personal sanitario |
 | `empleado_pruebas_2` | Empleado |
-
-El esquema asigna los roles; `config/seed_initial_data.php` prepara sus permisos y `tests/runtime/seed-role-users.php` sincroniza las contraseñas. Desde la raíz del proyecto, configura primero `KOREISHA_DB_*` para la base aislada y carga las variables de las seis cuentas:
-
-```powershell
-Get-Content .\credenciales_pruebas.txt | ForEach-Object {
-    if ($_ -match '^\$env:(\w+) = "([^"]+)"$') {
-        Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2]
-    }
-}
-$env:KOREISHA_ADMIN_USERNAME = "admin_pruebas"
-$env:KOREISHA_ADMIN_EMAIL = "admin.pruebas@example.test"
-php config/seed_initial_data.php
-php tests/runtime/seed-role-users.php
-```
-
-El archivo `credenciales_pruebas.txt` está en la raíz de esta aplicación, excluido de Git y protegido contra acceso web por `.htaccess`. Las variables de PowerShell no se comparten entre terminales; carga también las contraseñas en la terminal que ejecuta Playwright. No apuntes las pruebas a producción: PT-02 carga datos de rendimiento y PT-09 restaura una copia. `tests/runtime/seed-500-residents.php` prepara los datos de rendimiento.
-
-Instala el navegador y las dependencias con:
-
-```powershell
-npm.cmd install
-npx.cmd playwright install chromium
-```
-
-Inicia la aplicación en una terminal, configurando `KOREISHA_DB_HOST`, `KOREISHA_DB_NAME`, `KOREISHA_DB_USER`, `KOREISHA_DB_PASSWORD`, `KOREISHA_BACKUP_KEY` y `KOREISHA_BACKUP_DIR` para la base aislada y un directorio de copias fuera del sitio web:
-
-```powershell
-php -S 127.0.0.1:8081 -t . tests/runtime/router.php
-```
-
-En otra terminal, carga las seis variables de contraseña como se indicó arriba, define `KOREISHA_TEST_BASE_URL` y el mismo `KOREISHA_BACKUP_DIR`, y ejecuta:
-
-```powershell
-npm.cmd test
-```
-
-Las capturas de la prueba responsive quedan en `tests/evidence/`.
