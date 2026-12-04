@@ -8,7 +8,7 @@ Aplicacion de gestion residencial desarrollada con PHP, MySQL, React y Tailwind 
 
 ## Despliegue en Vercel con TiDB Cloud
 
-El repositorio incluye un `Dockerfile` para ejecutar PHP y compilar el frontend React en el runtime de contenedores de Vercel. Ese runtime esta en beta; comprueba sus limites y disponibilidad para el plan de Vercel elegido antes de publicar. La guia siguiente crea una base de demostracion; no la uses con informacion personal o datos de produccion.
+El repositorio incluye un `Dockerfile.vercel` para seleccionar el Container Runtime de Vercel y ejecutar PHP mientras compila el frontend React. Ese runtime esta en beta; comprueba sus limites y disponibilidad para el plan de Vercel elegido antes de publicar. La guia siguiente crea una base de demostracion; no la uses con informacion personal o datos de produccion.
 
 ### 1. Crear el proyecto y la instancia TiDB
 
