@@ -1,5 +1,6 @@
 /node_modules/
 /credenciales.txt
+/credenciales_pruebas.txt
 /.env
 /.env.*
 !/.env.example

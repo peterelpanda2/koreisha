@@ -2,7 +2,7 @@
 -- BASE DE DATOS: gestion_residencia
 -- Aplicacion web de gestion de una residencia de mayores
 -- MySQL 8.0+ / MariaDB compatible en la mayoria de operaciones
--- Schema only; demo and resident records intentionally excluded.
+-- Includes six fictional test accounts; never use this schema in production.
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS gestion_residencia
@@ -323,4 +323,38 @@ CREATE TABLE copias_seguridad (
   observaciones TEXT,
   FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
 ) ENGINE=InnoDB;
+
+-- TEST FIXTURES ONLY: these accounts use passwords documented outside the web root.
+INSERT INTO roles (nombre, descripcion) VALUES
+  ('Administrador', 'Rol de prueba con acceso completo.'),
+  ('Personal sanitario', 'Rol de prueba para personal sanitario.'),
+  ('Empleado', 'Rol de prueba para empleado.'),
+  ('Supervisor', 'Rol de prueba para supervision.')
+ON DUPLICATE KEY UPDATE descripcion = VALUES(descripcion);
+
+INSERT INTO usuarios (nombre_usuario, email, password_hash, estado) VALUES
+  ('admin_pruebas', 'admin.pruebas@example.test', '$2y$10$1yJJ021M1g5p4RpaircCmeh3ydEuWZOm17sl9u/qq3xsMIgg5x8Mu', 'Activo'),
+  ('sanitario_pruebas', 'sanitario.pruebas@example.test', '$2y$10$QuQWx00rfMGbN6CTt.AGle2TOnRQ9UQzWIMk/nzGFE0Z7rlFOnJoS', 'Activo'),
+  ('empleado_pruebas', 'empleado.pruebas@example.test', '$2y$10$3.44z1Rkf0V3cXew0o99FOT6/2JnoHBWhSPuE7yS0ZZAslX/WqDbG', 'Activo'),
+  ('supervisor_pruebas', 'supervisor.pruebas@example.test', '$2y$10$2P3xDdfrn0UDDudCW/ZD6eceUBCt47RTuhzM1vRev0wxdPOXz2W5K', 'Activo'),
+  ('sanitario_pruebas_2', 'sanitario.pruebas.2@example.test', '$2y$10$NyrZlPJJJqd1q9M4nzXQIeylVhz5Tzs3rNj4X.6KtCKcHGudJ50EW', 'Activo'),
+  ('empleado_pruebas_2', 'empleado.pruebas.2@example.test', '$2y$10$VB5uqp2R2zOXIDtjqkj94ucm8OmmuzDixjgXCVRZh1EC7v30RQP3y', 'Activo')
+ON DUPLICATE KEY UPDATE
+  email = VALUES(email),
+  password_hash = VALUES(password_hash),
+  estado = 'Activo';
+
+INSERT INTO usuario_rol (id_usuario, id_rol)
+SELECT u.id_usuario, r.id_rol
+FROM (
+  SELECT 'admin_pruebas' AS nombre_usuario, 'Administrador' AS nombre_rol
+  UNION ALL SELECT 'sanitario_pruebas', 'Personal sanitario'
+  UNION ALL SELECT 'empleado_pruebas', 'Empleado'
+  UNION ALL SELECT 'supervisor_pruebas', 'Supervisor'
+  UNION ALL SELECT 'sanitario_pruebas_2', 'Personal sanitario'
+  UNION ALL SELECT 'empleado_pruebas_2', 'Empleado'
+) AS test_accounts
+JOIN usuarios u ON u.nombre_usuario = test_accounts.nombre_usuario
+JOIN roles r ON r.nombre = test_accounts.nombre_rol
+ON DUPLICATE KEY UPDATE id_rol = VALUES(id_rol);
 

@@ -5,6 +5,12 @@ require_once __DIR__ . '/../../config/database.php';
 $db = (new Database())->conectar();
 $accounts = [
     [
+        'username' => 'admin_pruebas',
+        'email' => 'admin.pruebas@example.test',
+        'password' => (string) getenv('KOREISHA_ADMIN_PASSWORD'),
+        'role' => 'Administrador'
+    ],
+    [
         'username' => 'sanitario_pruebas',
         'email' => 'sanitario.pruebas@example.test',
         'password' => (string) getenv('KOREISHA_TEST_NURSE_PASSWORD'),
@@ -15,16 +21,41 @@ $accounts = [
         'email' => 'empleado.pruebas@example.test',
         'password' => (string) getenv('KOREISHA_TEST_EMPLOYEE_PASSWORD'),
         'role' => 'Empleado'
+    ],
+    [
+        'username' => 'supervisor_pruebas',
+        'email' => 'supervisor.pruebas@example.test',
+        'password' => (string) getenv('KOREISHA_TEST_SUPERVISOR_PASSWORD'),
+        'role' => 'Supervisor'
+    ],
+    [
+        'username' => 'sanitario_pruebas_2',
+        'email' => 'sanitario.pruebas.2@example.test',
+        'password' => (string) getenv('KOREISHA_TEST_NURSE_ALT_PASSWORD'),
+        'role' => 'Personal sanitario'
+    ],
+    [
+        'username' => 'empleado_pruebas_2',
+        'email' => 'empleado.pruebas.2@example.test',
+        'password' => (string) getenv('KOREISHA_TEST_EMPLOYEE_ALT_PASSWORD'),
+        'role' => 'Empleado'
     ]
 ];
+
+$passwords = [];
+foreach ($accounts as $account) {
+    if (mb_strlen($account['password'], 'UTF-8') < 16) {
+        throw new RuntimeException('Each test account requires a password of at least 16 characters.');
+    }
+    if (in_array($account['password'], $passwords, true)) {
+        throw new RuntimeException('Each test account must have a different password.');
+    }
+    $passwords[] = $account['password'];
+}
 
 $db->beginTransaction();
 try {
     foreach ($accounts as $account) {
-        if (mb_strlen($account['password'], 'UTF-8') < 16) {
-            throw new RuntimeException('Each test account requires a password of at least 16 characters.');
-        }
-
         $saveUser = $db->prepare(
             "INSERT INTO usuarios (nombre_usuario, email, password_hash, estado)
              VALUES (:username, :email, :password_hash, 'Activo')
@@ -56,7 +87,7 @@ try {
     }
 
     $db->commit();
-    fwrite(STDOUT, "Fictional nurse and employee accounts are ready.\n");
+    fwrite(STDOUT, "Six fictional test accounts are ready.\n");
 } catch (Throwable $error) {
     if ($db->inTransaction()) {
         $db->rollBack();

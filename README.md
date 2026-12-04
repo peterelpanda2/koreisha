@@ -11,6 +11,7 @@ Aplicacion de gestion residencial con PHP, MySQL, React y Tailwind CSS.
 ## Preparacion local
 
 1. Crea la base de datos importando `config/schema.sql`.
+   El esquema incluye seis cuentas ficticias para pruebas. No lo importes en producción. El archivo local `credenciales_pruebas.txt` contiene sus contraseñas, está excluido de Git y Apache bloquea su acceso web mediante `.htaccess`.
 2. Configura la conexion de MySQL con variables de entorno. En PowerShell, por ejemplo:
 
    ```powershell
@@ -42,7 +43,7 @@ Aplicacion de gestion residencial con PHP, MySQL, React y Tailwind CSS.
 
 6. Sirve el proyecto desde Apache/PHP y abre `index.php`.
 
-No se proporcionan credenciales predeterminadas. Los scripts `config/add_profile_photos.sql`, `config/add_report_file.sql` y `config/add_task_fields.sql` se pueden ejecutar también en instalaciones donde esas columnas ya existan.
+Las cuentas incluidas en el esquema son únicamente para testing y no deben usarse en producción. Los scripts `config/add_profile_photos.sql`, `config/add_report_file.sql` y `config/add_task_fields.sql` se pueden ejecutar también en instalaciones donde esas columnas ya existan.
 
 ## Copias de seguridad
 
@@ -52,7 +53,32 @@ Para activar la sincronización de alertas vencidas y una copia completa diaria,
 
 ## Pruebas automatizadas
 
-La suite Playwright cubre los casos PT-01 a PT-10. Ejecútala únicamente contra una base de datos de pruebas aislada con `config/schema.sql`, las migraciones aplicadas y las cuentas ficticias preparadas con `config/seed_initial_data.php`, `tests/runtime/seed-role-users.php` y `tests/runtime/seed-500-residents.php`. No apuntes estas pruebas a producción: PT-02 carga datos de rendimiento y PT-09 restaura una copia.
+La suite Playwright cubre los casos PT-01 a PT-10. Ejecútala únicamente contra una base de datos de pruebas aislada con `config/schema.sql`, las migraciones aplicadas y los permisos inicializados con `config/seed_initial_data.php`. El esquema crea estas seis cuentas ficticias:
+
+| Usuario | Rol |
+| --- | --- |
+| `admin_pruebas` | Administrador |
+| `sanitario_pruebas` | Personal sanitario |
+| `empleado_pruebas` | Empleado |
+| `supervisor_pruebas` | Supervisor |
+| `sanitario_pruebas_2` | Personal sanitario |
+| `empleado_pruebas_2` | Empleado |
+
+El esquema asigna los roles; `config/seed_initial_data.php` prepara sus permisos y `tests/runtime/seed-role-users.php` sincroniza las contraseñas. Desde la raíz del proyecto, configura primero `KOREISHA_DB_*` para la base aislada y carga las variables de las seis cuentas:
+
+```powershell
+Get-Content .\credenciales_pruebas.txt | ForEach-Object {
+    if ($_ -match '^\$env:(\w+) = "([^"]+)"$') {
+        Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2]
+    }
+}
+$env:KOREISHA_ADMIN_USERNAME = "admin_pruebas"
+$env:KOREISHA_ADMIN_EMAIL = "admin.pruebas@example.test"
+php config/seed_initial_data.php
+php tests/runtime/seed-role-users.php
+```
+
+El archivo `credenciales_pruebas.txt` está en la raíz de esta aplicación, excluido de Git y protegido contra acceso web por `.htaccess`. Las variables de PowerShell no se comparten entre terminales; carga también las contraseñas en la terminal que ejecuta Playwright. No apuntes las pruebas a producción: PT-02 carga datos de rendimiento y PT-09 restaura una copia. `tests/runtime/seed-500-residents.php` prepara los datos de rendimiento.
 
 Instala el navegador y las dependencias con:
 
@@ -67,7 +93,7 @@ Inicia la aplicación en una terminal, configurando `KOREISHA_DB_HOST`, `KOREISH
 php -S 127.0.0.1:8081 -t . tests/runtime/router.php
 ```
 
-En otra terminal, define `KOREISHA_TEST_BASE_URL`, `KOREISHA_ADMIN_PASSWORD`, `KOREISHA_TEST_NURSE_PASSWORD`, `KOREISHA_TEST_EMPLOYEE_PASSWORD` y el mismo `KOREISHA_BACKUP_DIR`, y ejecuta:
+En otra terminal, carga las seis variables de contraseña como se indicó arriba, define `KOREISHA_TEST_BASE_URL` y el mismo `KOREISHA_BACKUP_DIR`, y ejecuta:
 
 ```powershell
 npm.cmd test
