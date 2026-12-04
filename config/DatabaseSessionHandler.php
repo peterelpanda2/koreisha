@@ -1,6 +1,6 @@
 <?php
 
-class DatabaseSessionHandler implements SessionUpdateTimestampHandlerInterface
+class DatabaseSessionHandler implements SessionHandlerInterface, SessionUpdateTimestampHandlerInterface
 {
     public function __construct(private PDO $database)
     {
